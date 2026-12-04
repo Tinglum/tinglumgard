@@ -366,9 +366,162 @@ export function buildAssignmentPlan(
     }
   }
 
-  for (const [, group] of Array.from(units)) {
+  /** Rotation history for a unit, merging a bundle's member labels the first time. */
+  function recentFor(group: AssignableTask[]): string[] {
+    const key = rotationKeyFor(group[0])
+    if (history[key] === undefined) {
+      const merged: string[] = []
+      for (const label of Array.from(new Set(group.map((t) => t.groupLabel ?? t.title)))) {
+        for (const personId of history[label] ?? []) {
+          if (!merged.includes(personId)) merged.push(personId)
+        }
+      }
+      history[key] = merged
+    }
+    return history[key] ?? []
+  }
+
+  // ---------------------------------------------------------------------------
+  // The day's rule-bound jobs, chosen together
+  // ---------------------------------------------------------------------------
+  //
+  // Breakfast, dinner, both animal rounds and the kitchen are tied together by
+  // the separation rules. Filled one at a time in alphabetical order, the
+  // first two picks (breakfast, chickens) usually left dinner with one person
+  // allowed to take it, so the rotation had nothing to choose between: with
+  // five people Robbert cooked every other night and Takumi twice running.
+  //
+  // So for each date, every legal combination of people for those jobs is
+  // tried and the one that rotates best is kept. Each job scores by how long
+  // ago that person last did it; doing the same job as yesterday is nearly
+  // forbidden. With a handful of people this is a few thousand combinations a
+  // day. The loop below then places those choices as normal.
+  const preChosen = new Map<string, string>()
+  const plannedDates = new Set<string>()
+
+  function limitFor(personId: string, date: string): number {
+    let limit = Number.POSITIVE_INFINITY
+    for (const c of constraints) {
+      if (c.kind !== 'max_per_day') continue
+      if (c.personId !== null && c.personId !== personId) continue
+      limit = Math.min(limit, c.limitsByDate?.[date] ?? c.limit)
+    }
+    return limit
+  }
+
+  function planDay(date: string) {
+    const core = Array.from(units).filter(
+      ([, group]) =>
+        group[0].date === date &&
+        separations.some((rule) =>
+          group.some((t) => matchesAny(t, rule.labelsA) || matchesAny(t, rule.labelsB))
+        )
+    )
+    if (core.length < 2) return
+
+    const yesterday = addFarmDays(date, -1)
+    const options = core.map(([unitKey, group]) => {
+      const recent = recentFor(group)
+      const bundleIndex = bundles.findIndex((bundle) => matchesAny(group[0], bundle.labels))
+      const owner = bundleIndex === -1 ? undefined : bundleOwner.get(`${bundleIndex}:${date}`)
+      const candidates = people
+        .filter((person) => !owner || person.id === owner)
+        .filter((person) =>
+          group.every((task) => blockersFor(person, task, constraints, assignedToday).length === 0)
+        )
+        .map((person) => {
+          const rank = recent.indexOf(person.id)
+          // Longest since their last turn scores highest; never done it, highest of all.
+          let score = rank === -1 ? 100 : Math.min(rank, 50)
+          if (rank === 0 && heldOn(person.id, yesterday, group)) score -= 1000
+          return { id: person.id, score }
+        })
+        .sort((a, b) => b.score - a.score)
+      return { unitKey, group, candidates }
+    })
+
+    // Fewest choices first prunes the search hardest.
+    options.sort((a, b) => a.candidates.length - b.candidates.length)
+
+    let best: { score: number; picks: string[] } | null = null
+    const picks: string[] = []
+    const extra = new Map<string, number>()
+    const sides = new Map<string, 'A' | 'B'>()
+
+    const sideOf = (group: AssignableTask[], rule: (typeof separations)[number]) =>
+      group.some((t) => matchesAny(t, rule.labelsA))
+        ? ('A' as const)
+        : group.some((t) => matchesAny(t, rule.labelsB))
+          ? ('B' as const)
+          : null
+
+    function search(i: number, score: number) {
+      if (i === options.length) {
+        if (!best || score > best.score) best = { score, picks: [...picks] }
+        return
+      }
+      const { group, candidates } = options[i]
+      for (const candidate of candidates) {
+        const used = (assignedToday.get(`${candidate.id}:${date}`) ?? 0) + (extra.get(candidate.id) ?? 0)
+        if (used >= limitFor(candidate.id, date)) continue
+        const setKeys: string[] = []
+        let ok = true
+        separations.forEach((rule, index) => {
+          if (!ok) return
+          const side = sideOf(group, rule)
+          if (!side) return
+          const key = sideKey(candidate.id, date, index)
+          const held = sides.get(key) ?? sideHeld.get(key)
+          if (held && held !== side) ok = false
+          else if (!held) {
+            sides.set(key, side)
+            setKeys.push(key)
+          }
+        })
+        if (ok) {
+          picks.push(candidate.id)
+          extra.set(candidate.id, (extra.get(candidate.id) ?? 0) + 1)
+          // Stacking several of the day's core jobs on one person is allowed
+          // when nothing forbids it, but spreading them wins a tie.
+          // A second whole round (morning and evening) weighs far more than a
+          // second single task like the kitchen.
+          const stacked = (extra.get(candidate.id) ?? 0) - 1
+          const weight = group.length > 1 ? 30 : 10
+          search(i + 1, score + candidate.score - stacked * weight)
+          extra.set(candidate.id, (extra.get(candidate.id) ?? 0) - 1)
+          picks.pop()
+        }
+        setKeys.forEach((key) => sides.delete(key))
+      }
+    }
+
+    search(0, 0)
+    const found = best as { score: number; picks: string[] } | null
+    if (!found) return
+    options.forEach((option, index) => preChosen.set(option.unitKey, found.picks[index]))
+  }
+
+  /** Did this person hold this same job (by rotation key) on that date? */
+  function heldOn(personId: string, date: string, group: AssignableTask[]): boolean {
+    const key = rotationKeyFor(group[0])
+    return (
+      held.some(
+        (item) =>
+          item.personId === personId &&
+          item.date === date &&
+          rotationKeyFor({ ...group[0], title: item.title, groupLabel: item.groupLabel }) === key
+      ) || placedOn.get(`${personId}:${date}:${key}`) === true
+    )
+  }
+  const placedOn = new Map<string, boolean>()
+
+  for (const [unitKey, group] of Array.from(units)) {
     const date = group[0].date
     recordHeldHistoryUpTo(date)
+    if (!plannedDates.has(date)) {
+      plannedDates.add(date)
+      planDay(date)
+    }
     const eligible: AssignablePerson[] = []
     const eligibleWithoutSeparation: AssignablePerson[] = []
     const rejected: Blocker[] = []
@@ -507,7 +660,13 @@ export function buildAssignmentPlan(
     // With only four people, strictly forbidding consecutive animal days
     // forces the same two fixed pairs forever. At five or more there is enough
     // cover to rest yesterday's animal team without sacrificing partner mix.
-    const pool = ownerEligible || restedPool.length === 0 || eligible.length <= 4 ? basePool : restedPool
+    const plannedPick = preChosen.get(unitKey)
+    const plannedEligible = plannedPick ? eligible.find((person) => person.id === plannedPick) : undefined
+    const pool = plannedEligible
+      ? [plannedEligible]
+      : ownerEligible || restedPool.length === 0 || eligible.length <= 4
+        ? basePool
+        : restedPool
 
     const chosen = [...pool].sort((a, b) => {
       if (teammatesToday.length > 0) {
@@ -537,6 +696,7 @@ export function buildAssignmentPlan(
     // Remember this turn for the rest of the run, so a week planned in one go
     // rotates the same way a week planned a day at a time does.
     history[rotationKey] = [chosen.id, ...recent.filter((id) => id !== chosen.id)]
+    placedOn.set(`${chosen.id}:${date}:${rotationKey}`, true)
 
     if (isTeamBundle) {
       for (const partner of teammatesToday) {
