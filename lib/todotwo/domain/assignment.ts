@@ -420,6 +420,10 @@ export function buildAssignmentPlan(
     if (core.length < 2) return
 
     const yesterday = addFarmDays(date, -1)
+    // Tomorrow too: when a day is replanned by hand, the day after may already
+    // be planned, and giving somebody tomorrow's dinner tonight as well is the
+    // same back-to-back turn seen from the other side.
+    const tomorrow = addFarmDays(date, 1)
     const options = core.map(([unitKey, group]) => {
       const recent = recentFor(group)
       const bundleIndex = bundles.findIndex((bundle) => matchesAny(group[0], bundle.labels))
@@ -434,6 +438,7 @@ export function buildAssignmentPlan(
           // Longest since their last turn scores highest; never done it, highest of all.
           let score = rank === -1 ? 100 : Math.min(rank, 50)
           if (rank === 0 && heldOn(person.id, yesterday, group)) score -= 1000
+          if (heldOn(person.id, tomorrow, group)) score -= 1000
           return { id: person.id, score }
         })
         .sort((a, b) => b.score - a.score)

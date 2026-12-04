@@ -265,3 +265,29 @@ describe('five people, one off each day: the shape that broke dinner', () => {
     expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1)
   })
 })
+
+describe('replanning a day whose next day is already planned', () => {
+  // 4 December: Monday was replanned by hand and Faure got dinner, though
+  // Faure already had Tuesday's. The solver looked back a day, never forward.
+  const five = [
+    { id: 'faure', name: 'Faure' },
+    { id: 'robbert', name: 'Robbert' },
+    { id: 'shunsuke', name: 'Shunsuke' },
+    { id: 'takumi', name: 'Takumi' },
+    { id: 'theo', name: 'Theo' },
+  ]
+  const rules: Constraint[] = [
+    ...FARM_RULES,
+    { kind: 'different_people', labelsA: ['Goats', 'Rabbits'], labelsB: ['Chickens + Ducks', 'Pigs'] },
+  ]
+
+  it('does not give dinner to whoever cooks the next night', () => {
+    // Faure is the longest since their last dinner, so would otherwise be first pick.
+    const history = { Dinner: ['robbert', 'shunsuke', 'takumi', 'theo'] }
+    const held = [{ personId: 'faure', date: '2026-12-08', title: 'Dinner', groupLabel: 'Dinner' }]
+    const plan = buildAssignmentPlan(day('2026-12-07'), five, rules, history, held)
+    const dinner = plan.assignments.find((a) => a.taskId.startsWith('Dinner'))
+    expect(dinner).toBeDefined()
+    expect(dinner?.personId).not.toBe('faure')
+  })
+})
