@@ -12,6 +12,14 @@ const nextConfig = {
       '/bnimsp/strategi/pdf': ['./content/bnistrategi/**/*'],
     },
   },
+  async rewrites() {
+    return [
+      {
+        source: '/bnitrening/:lesson(bli-refererbar|referanser-uten-a-tenke)',
+        destination: '/bnitrening/:lesson/index.html',
+      },
+    ];
+  },
   async headers() {
     return [
       {

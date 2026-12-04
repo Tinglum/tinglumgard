@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#f1ecdf"/>
+  <g fill="none" stroke="#292b24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="600" cy="450" rx="380" ry="190"/>
+    <ellipse cx="600" cy="450" rx="330" ry="145" stroke="#d5cebf"/>
+    <path d="m370 405 325-95 160 80-325 105z" fill="#b66a49"/>
+    <path d="m370 405 160 90v95l-160-90z" fill="#dfaa8b"/>
+    <path d="m530 495 325-105v95L530 590z" fill="#e4c5a4"/>
+    <path d="m390 440 140 85 305-98m-440 48 135 80 305-99" stroke="#faf6ed" stroke-width="12"/>
+    <path d="m452 378 155 80m-82-103 156 80m-84-102 155 79" stroke="#854d35" stroke-width="4"/>
+    <path d="m330 555-75 45m35-50 5 28m-24-4 22 8m580-57 73 45m-46-47-3 25m22-6-24 8" stroke="#65744a"/>
+  </g>
+  <text x="600" y="170" text-anchor="middle" fill="#292b24" font-family="Georgia,serif" font-size="46">Mangalitsa</text>
+  <text x="600" y="225" text-anchor="middle" fill="#66675a" font-family="sans-serif" font-size="22" letter-spacing="4">RIBBE UTEN SVOR</text>
+</svg>

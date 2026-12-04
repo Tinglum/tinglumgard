@@ -149,6 +149,7 @@ export function OrderDetailsCard({ order, canEdit, onPayRemainder, onRefresh }: 
     pickup_farm: copy.deliveryTypePickupFarm,
     pickup_e6: copy.deliveryTypePickupE6,
     delivery_trondheim: copy.deliveryTypePickupTrondheim,
+    pickup_oslo: 'Oslo · Majorstuen',
   };
 
   const ribbeChoiceLabels: Record<string, string> = {

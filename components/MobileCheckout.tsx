@@ -12,6 +12,7 @@ import { RecipeQuickViewModal } from '@/components/RecipeQuickViewModal';
 import { ReferralCodeInput } from '@/components/ReferralCodeInput';
 import { RebateCodeInput } from '@/components/RebateCodeInput';
 import { FarmJourney } from '@/components/farm/FarmJourney';
+import { pigDeliveries, type PigDelivery } from '@/lib/pig-campaign';
 import {
   getDefaultExtraQuantity,
   getExtraStep,
@@ -33,8 +34,8 @@ interface MobileCheckoutProps {
   extraQuantities: Record<string, number>;
   setExtraQuantities: (quantities: Record<string, number>) => void;
   availableExtras: any[];
-  deliveryType: 'farm' | 'trondheim' | 'e6';
-  setDeliveryType: (type: 'farm' | 'trondheim' | 'e6') => void;
+  deliveryType: PigDelivery;
+  setDeliveryType: (type: PigDelivery) => void;
   freshDelivery: boolean;
   setFreshDelivery: (fresh: boolean) => void;
   agreedToTerms: boolean;
@@ -176,11 +177,7 @@ export function MobileCheckout(props: MobileCheckoutProps) {
     },
   ];
 
-  const deliveryOptions = [
-    { id: 'farm', name: t.checkout.pickupFarm, desc: t.checkout.pickupFarmAddress, price: 0 },
-    { id: 'trondheim', name: t.checkout.pickupTrondheim, desc: t.checkout.pickupTrondheimAddress, price: addonPrices?.trondheim || 200 },
-    { id: 'e6', name: t.checkout.deliveryE6, desc: t.checkout.deliveryE6Address, price: addonPrices?.e6 || 300 },
-  ];
+  const deliveryOptions = Object.entries(pigDeliveries).map(([id,option])=>({id,name:lang==='no'?option.label:option.labelEn,desc:lang==='no'?option.date:option.dateEn,price:id==='farm'?0:id==='e6'?(addonPrices?.e6 ?? 400):(addonPrices?.trondheim ?? 200)}));
 
   const ribbeSummary = ribbeOptions.find((opt) => opt.id === ribbeChoice)?.name || t.checkout.selectRibbeType;
   const deliverySummary = deliveryOptions.find((opt) => opt.id === deliveryType)?.name || t.checkout.deliveryOptions;
@@ -792,26 +789,11 @@ export function MobileCheckout(props: MobileCheckoutProps) {
                 </button>
               ))}
 
-              {deliveryType === 'farm' && (
-                <button
-                  onClick={() => setFreshDelivery(!freshDelivery)}
-                  className={`w-full rounded-3xl border px-5 py-5 text-left transition-all ${
-                    freshDelivery
-                      ? 'border-[#1E1B16] bg-[#1E1B16] text-white'
-                      : 'border-[#E4DED5] bg-[#FBFAF7] text-[#1E1B16]'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold">{t.checkout.freshDelivery}</p>
-                      <p className={`text-xs ${freshDelivery ? 'text-white/70' : 'text-[#5E5A50]'}`}>
-                        {t.checkout.freshDeliveryDesc}
-                      </p>
-                    </div>
-                    <p className="text-sm font-semibold">+{addonPrices?.fresh || 500} {t.common.currency}</p>
-                  </div>
-                </button>
-              )}
+              <p className="px-1 text-xs text-[#5E5A50]">
+                {lang === 'no'
+                  ? 'Alle kjøttbokser leveres fryst og vakumpakket for best mulig kvalitet.'
+                  : 'All meat boxes are delivered frozen and vacuum-packed for optimal quality.'}
+              </p>
             </div>
           </div>
         </div>
@@ -843,7 +825,7 @@ export function MobileCheckout(props: MobileCheckoutProps) {
               {deliveryType !== 'farm' && (
                 <div className="mt-2 flex items-center justify-between text-xs text-[#5E5A50]">
                   <span>{deliverySummary}</span>
-                  <span>{deliveryType === 'trondheim' ? addonPrices?.trondheim || 200 : addonPrices?.e6 || 300} {t.common.currency}</span>
+                  <span>{deliveryType === 'e6' ? addonPrices?.e6 ?? 400 : addonPrices?.trondheim ?? 200} {t.common.currency}</span>
                 </div>
               )}
 
@@ -874,22 +856,24 @@ export function MobileCheckout(props: MobileCheckoutProps) {
 
               <div className="mt-4 border-t border-[#E4DED5] pt-3">
                 {(referralDiscount > 0 || rebateDiscount > 0) && (
-                  <div className="flex items-center justify-between text-xs text-[#0F6C6F]">
-                    <span>{mobileCopy.discount}</span>
-                    <span className="font-semibold">-{(referralDiscount || rebateDiscount).toLocaleString(locale)} {t.common.currency}</span>
+                  <div className="flex items-center justify-between text-xs text-[#b53e2d] font-medium">
+                    <span>{rebateDiscount > 0 && baseDepositTotal > 0 && Math.round((rebateDiscount / baseDepositTotal) * 100) === 30 ? (lang === 'no' ? 'Kunderabatt (15 %)' : 'Customer discount (15%)') : mobileCopy.discount}</span>
+                    <span className="font-semibold tabular-nums">-{(referralDiscount || rebateDiscount).toLocaleString(locale)} {t.common.currency}</span>
                   </div>
                 )}
                 <div className="mt-2 flex items-center justify-between text-base font-semibold">
                   <span>{t.common.total}</span>
-                  <span>{totalPrice.toLocaleString(locale)} {t.common.currency}</span>
+                  <span className="tabular-nums">{totalPrice.toLocaleString(locale)} {t.common.currency}</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-[#5E5A50]">
-                  <span>{t.checkout.deposit50Percent}</span>
-                  <span>{depositTotal.toLocaleString(locale)} {t.common.currency}</span>
+                  <span>{(referralDiscount || rebateDiscount) ? (lang === 'no' ? 'Forskudd nå (etter rabatt)' : 'Deposit due now (after discount)') : t.checkout.deposit50Percent}</span>
+                  <span className="tabular-nums">
+                    {(referralDiscount || rebateDiscount) ? <><del className="text-neutral-400 mr-1">{baseDepositTotal.toLocaleString(locale)} {t.common.currency}</del><strong className="text-[#b53e2d]">{depositTotal.toLocaleString(locale)} {t.common.currency}</strong></> : <>{depositTotal.toLocaleString(locale)} {t.common.currency}</>}
+                  </span>
                 </div>
                 <div className="mt-1 flex items-center justify-between text-xs text-[#5E5A50]">
                   <span>{t.checkout.remainderBeforeDelivery}</span>
-                  <span>{remainderTotal.toLocaleString(locale)} {t.common.currency}</span>
+                  <span className="tabular-nums">{remainderTotal.toLocaleString(locale)} {t.common.currency}</span>
                 </div>
               </div>
             </div>

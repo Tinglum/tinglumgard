@@ -271,6 +271,7 @@ export function PigOrderUnifiedCard({ order, canEdit, onPayRemainder, onPayDepos
     pickup_farm: copy.deliveryTypePickupFarm,
     pickup_e6: copy.deliveryTypePickupE6,
     delivery_trondheim: copy.deliveryTypePickupTrondheim,
+    pickup_oslo: 'Oslo · Majorstuen',
   }
 
   const ribbeChoiceLabels: Record<string, string> = {
