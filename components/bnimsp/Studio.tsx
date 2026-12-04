@@ -179,7 +179,24 @@ export function Studio({ initialContent, canEdit, isDirector, initialN, initialA
     channel?.addEventListener('message', onChannelMessage)
     window.addEventListener('storage', onStorage)
 
+    // Fallback: background audience windows can miss or delay events, so poll
+    // the last presenter slide every second and follow it.
+    let lastAt = 0
+    const poll = initialAudience
+      ? window.setInterval(() => {
+          try {
+            const raw = localStorage.getItem(PRESENTER_STORAGE_KEY)
+            if (!raw) return
+            const payload = JSON.parse(raw) as { message?: PresenterMessage; at?: number }
+            if (!payload.at || payload.at === lastAt) return
+            lastAt = payload.at
+            if (payload.message?.type === 'slide') go(payload.message.n)
+          } catch {}
+        }, 1000)
+      : undefined
+
     return () => {
+      if (poll) window.clearInterval(poll)
       channel?.removeEventListener('message', onChannelMessage)
       channel?.close()
       if (channelRef.current === channel) channelRef.current = null

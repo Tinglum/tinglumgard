@@ -35,6 +35,7 @@ export default function EggDeliveryPage() {
   const { lang: language, t } = useLanguage()
   const { currentDraft, setDeliveryMethod, setShippingDetails, isHydrated } = useOrder()
   const [showAddressError, setShowAddressError] = useState(false)
+  const [showMethodError, setShowMethodError] = useState(false)
   const copy = t.eggs.delivery
 
   useEffect(() => {
@@ -113,7 +114,12 @@ export default function EggDeliveryPage() {
   }
 
   const handleContinue = () => {
-    if (!selectedMethod) return
+    // Keep the button tappable and say what is missing, instead of a silent disabled button.
+    if (!selectedMethod) {
+      setShowMethodError(true)
+      document.getElementById('delivery-options')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
     if (isPosten && !shippingComplete) {
       setShowAddressError(true)
       return
@@ -138,7 +144,7 @@ export default function EggDeliveryPage() {
         <SpringSeasonNotice variant="compact" />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-4">
+          <div id="delivery-options" className="lg:col-span-2 space-y-4 scroll-mt-24">
             {deliveryOptions.map((option) => {
               const disabled = option.id === 'e6_pickup' && !currentDraft.deliveryWeek.e6PickupAvailable
               const active = selectedMethod === option.id
@@ -150,7 +156,7 @@ export default function EggDeliveryPage() {
                   key={option.id}
                   type="button"
                   disabled={disabled}
-                  onClick={() => setDeliveryMethod(option.id)}
+                  onClick={() => { setDeliveryMethod(option.id); setShowMethodError(false) }}
                   className={`w-full text-left rounded-xl border px-6 py-5 transition-all ${
                     active
                       ? 'border-neutral-900 bg-neutral-900 text-white'
@@ -312,12 +318,16 @@ export default function EggDeliveryPage() {
                 <button
                   type="button"
                   onClick={handleContinue}
-                  disabled={!selectedMethod}
                   className="btn-primary w-full"
                 >
                   {t.eggs.common.continueToPayment}
                   <ArrowRight className="w-5 h-5" />
                 </button>
+                {showMethodError && !selectedMethod && (
+                  <p role="alert" className="text-sm text-red-600">
+                    {language === 'no' ? 'Velg leveringsmåte før du går videre.' : 'Choose a delivery method to continue.'}
+                  </p>
+                )}
               </GlassCard>
             </div>
           </div>
