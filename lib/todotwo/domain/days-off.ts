@@ -209,7 +209,16 @@ export function dayOffSchedule(participants: RotaParticipant[], from: FarmDate, 
     if (available > MINIMUM_CREW) {
       const block = Math.floor(farmDaysBetween(ROTATION_ANCHOR, date) / BLOCK_DAYS)
       const ownerIndex = mod(block, order.length)
-      for (let step = 0; step < order.length; step += 1) {
+      // If the owner is away, avoid their immediate neighbours first. The
+      // next neighbour owns the following two-day block and the previous one
+      // owned the preceding block; choosing either creates four consecutive
+      // days off. Julia hit exactly that when Miguel's departed-person block
+      // fell immediately before hers.
+      const steps = order.map((_, step) => step).sort((a, b) => {
+        const adjacent = (step: number) => step === 1 || step === order.length - 1
+        return Number(adjacent(a)) - Number(adjacent(b)) || a - b
+      })
+      for (const step of steps) {
         const candidate = order[(ownerIndex + step) % order.length]
         if (isAvailable(candidate, date)) {
           off = { id: candidate.id, name: candidate.name }
@@ -278,14 +287,18 @@ export interface HeldAssignment {
 export function assignmentsToRelease(
   held: HeldAssignment[],
   schedule: DayOffEntry[],
-  today: FarmDate
+  today: FarmDate,
+  unavailableOn: ReadonlyMap<string, ReadonlySet<string>> = new Map()
 ): HeldAssignment[] {
   const offOn = new Map(schedule.flatMap((day) => (day.off ? [[day.date, day.off.id] as const] : [])))
-  return held.filter((row) =>
-    row.dueDate > today &&
-    offOn.get(row.dueDate) === row.personId &&
-    row.role === 'assignee' &&
-    row.unassignedAt === null &&
-    row.assignedByPersonId !== row.personId &&
-    !FINISHED_STATUSES.has(row.taskStatus))
+  return held.filter((row) => {
+    const unavailable = unavailableOn.get(row.personId)?.has(row.dueDate) ?? false
+    const autoAssignedOnDayOff =
+      offOn.get(row.dueDate) === row.personId && row.assignedByPersonId !== row.personId
+    return row.dueDate > today &&
+      (unavailable || autoAssignedOnDayOff) &&
+      row.role === 'assignee' &&
+      row.unassignedAt === null &&
+      !FINISHED_STATUSES.has(row.taskStatus)
+  })
 }

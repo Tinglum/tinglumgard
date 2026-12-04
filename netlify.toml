@@ -9,9 +9,24 @@ publish = ".next"
 [[plugins]]
 package = "@netlify/plugin-nextjs"
 
-# The BNI method document is internal (consultants only) and is served behind
-# the trainer-portal login at /bnimsp/strategi. Old addresses forward there.
-# Fonts and icons under /bnistrategi/ stay public files (not confidential).
+# The goat lineage app (Tinglum/goat-lineage-app, its own Netlify site) is
+# served at /goat. That app is built with basePath "/goat", so paths pass
+# through unchanged.
+[[redirects]]
+  from = "/goat"
+  to = "https://goat-lineage-app.netlify.app/goat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/goat/*"
+  to = "https://goat-lineage-app.netlify.app/goat/:splat"
+  status = 200
+  force = true
+
+# BNI documents now live on msp.tinglum.com (repo bni-msp-training). The
+# method document is internal (behind the portal login); the training
+# documents are open. Old addresses forward there.
 [[redirects]]
   from = "https://bnistrategi.tinglum.com/*"
   to = "https://msp.tinglum.com/bnimsp/strategi"
@@ -49,13 +64,13 @@ package = "@netlify/plugin-nextjs"
   force = true
 
 [[redirects]]
-  from = "/bnistrategi/"
+  from = "/bnistrategi/*"
   to = "https://msp.tinglum.com/bnimsp/strategi"
   status = 301
   force = true
 
 [[redirects]]
-  from = "/bnistrategi/index.html"
-  to = "https://msp.tinglum.com/bnimsp/strategi"
+  from = "/bnitrening/*"
+  to = "https://msp.tinglum.com/bnitrening/:splat"
   status = 301
   force = true

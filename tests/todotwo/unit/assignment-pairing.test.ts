@@ -203,10 +203,65 @@ describe('bundles across days', () => {
 })
 
 describe('when the rules cannot all hold', () => {
-  it('says so rather than quietly breaking one', () => {
+  it('keeps essential work assigned by relaxing only pairing preferences', () => {
     // Two people, but the rules need at least four distinct roles in a day.
     const plan = buildAssignmentPlan(day('2026-09-07'), people.slice(0, 2), FARM_RULES)
-    expect(plan.unassignable.length).toBeGreaterThan(0)
-    expect(plan.unassignable[0].reason).toMatch(/nobody available/i)
+    expect(plan.unassignable).toEqual([])
+    expect(plan.assignments).toHaveLength(day('2026-09-07').length)
+  })
+})
+
+describe('five people, one off each day: the shape that broke dinner', () => {
+  // Late November: with one person off, four people fill four jobs the rules
+  // keep apart. Filled one at a time, dinner was decided by whoever was left
+  // after breakfast and chickens, so Robbert cooked every other night and
+  // Takumi twice running. The day's rule-bound jobs are now chosen together.
+  const five = [
+    { id: 'faure', name: 'Faure' },
+    { id: 'robbert', name: 'Robbert' },
+    { id: 'shunsuke', name: 'Shunsuke' },
+    { id: 'takumi', name: 'Takumi' },
+    { id: 'theo', name: 'Theo' },
+  ]
+  const dates = Array.from({ length: 10 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
+  const rules: Constraint[] = [
+    ...FARM_RULES,
+    { kind: 'different_people', labelsA: ['Goats', 'Rabbits'], labelsB: ['Chickens + Ducks', 'Pigs'] },
+    // Rotating day off, two days each, as the headcount rotation hands them out.
+    ...five.map((person, i) => ({
+      kind: 'unavailable_dates' as const,
+      personId: person.id,
+      dates: dates.filter((_, d) => Math.floor(d / 2) % five.length === i),
+    })),
+  ]
+  // As production runs it: one new day per night, everything earlier already
+  // held, rotation history read back from what was assigned.
+  const titleOf = (id: string) => id.replace(/-\d{4}-\d{2}-\d{2}$/, '')
+  const placed: { personId: string; date: string; title: string }[] = []
+  for (const date of dates) {
+    const history: Record<string, string[]> = {}
+    for (const p of [...placed].sort((a, b) => b.date.localeCompare(a.date))) {
+      const seq = history[p.title] ?? []
+      if (!seq.includes(p.personId)) history[p.title] = [...seq, p.personId]
+    }
+    const held = placed
+      .filter((p) => p.date >= dates[0])
+      .map((p) => ({ personId: p.personId, date: p.date, title: p.title, groupLabel: p.title }))
+    const night = buildAssignmentPlan(day(date), five, rules, history, held)
+    for (const a of night.assignments) placed.push({ personId: a.personId, date, title: titleOf(a.taskId) })
+  }
+  const cook = dates.map((d) => placed.find((p) => p.date === d && p.title === 'Dinner')?.personId)
+
+  it('places every dinner', () => {
+    expect(cook.every(Boolean)).toBe(true)
+  })
+
+  it('never has the same person cook two nights in a row', () => {
+    for (let i = 1; i < cook.length; i += 1) expect(cook[i]).not.toBe(cook[i - 1])
+  })
+
+  it('shares dinner out evenly', () => {
+    const counts = five.map((p) => cook.filter((c) => c === p.id).length)
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1)
   })
 })

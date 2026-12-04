@@ -2,7 +2,9 @@ name: Email Dispatch Cron
 
 on:
   # Scheduled execution moved to Cloudflare Worker (cloudflare/cron-worker / tinglumgard-crons)
+
   # schedule:
+
   # - cron: "* * * * *"
   workflow_dispatch:
 
