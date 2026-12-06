@@ -18,7 +18,7 @@ function firstNameOf(name?: string | null) {
 }
 
 function formatListNo(items: string[]) {
-  const unique = [...new Set(items.filter(Boolean))];
+  const unique = Array.from(new Set(items.filter(Boolean)));
   if (!unique.length) return '';
   if (unique.length === 1) return unique[0];
   return `${unique.slice(0, -1).join(', ')} og ${unique[unique.length - 1]}`;
@@ -112,36 +112,36 @@ async function loadAudience(supabaseAdmin: any) {
       .filter(Boolean)
   );
 
-  const uniqueEmails = [
-    ...new Set(
+  const uniqueEmails = Array.from(
+    new Set(
       (sentRes.data || [])
         .map((r: any) => String(r.to_email || '').trim().toLowerCase())
         .filter((e: string) => e && !suppressed.has(e) && !/@tinglum\.com$|^(kenneth\.tinglum|5366384)@gmail\.com$/i.test(e))
-    ),
-  ].sort();
+    )
+  ).sort() as string[];
 
   return uniqueEmails.map((email) => {
     const myEggOrders = (eggOrdersRes.data || []).filter(
       (o: any) => String(o.customer_email || '').trim().toLowerCase() === email && !excludedStatuses.has(o.status)
     );
     const myEggOrderIds = new Set(myEggOrders.map((o: any) => o.id));
-    const eggBreeds = [
-      ...new Set(
+    const eggBreeds = Array.from(
+      new Set(
         [
           ...myEggOrders.map((o: any) => eggBreedById.get(o.breed_id)),
           ...(eggAddsRes.data || [])
             .filter((a: any) => myEggOrderIds.has(a.order_id))
             .map((a: any) => eggBreedById.get(a.breed_id)),
         ].filter(Boolean) as string[]
-      ),
-    ];
+      )
+    );
 
     const myChickOrders = (chickOrdersRes.data || []).filter(
       (o: any) => String(o.customer_email || '').trim().toLowerCase() === email && !excludedStatuses.has(o.status)
     );
-    const chickBreeds = [
-      ...new Set(myChickOrders.map((o: any) => chickBreedById.get(o.breed_id)).filter(Boolean) as string[]),
-    ];
+    const chickBreeds = Array.from(
+      new Set(myChickOrders.map((o: any) => chickBreedById.get(o.breed_id)).filter(Boolean) as string[])
+    );
 
     const prev = prevAudienceByEmail.get(email);
     const name =
@@ -215,16 +215,18 @@ async function main() {
     for (const to of PREVIEW_RECIPIENTS) {
       const res = await dispatchEmail({
         to,
-        subject: `[FORHÅNDSVISNING V3] ${SUBJECT}`,
+        subject: `[FORHÅNDSVISNING V4] ${SUBJECT}`,
         html: previewHtml,
         classification: 'transactional',
         locale: 'no',
-        sourcePath: 'preview:rugeegg-2027-followup-v3',
-        idempotencySource: 'preview-rugeegg-2027-v3',
-        idempotencyEntity: 'rugeegg-2027-followup',
-        idempotencyId: `${to}-${Date.now()}`,
+        sourcePath: 'preview:rugeegg-2027-followup-v4',
+        idempotency: {
+          source: 'preview-rugeegg-2027-v4',
+          entity: 'rugeegg-2027-followup',
+          id: `${to}-${Date.now()}`,
+        },
         sendImmediately: false,
-        metadata: { preview_only: true, version: 'v3', recipient_count: renderedList.length },
+        metadata: { preview_only: true, version: 'v4', recipient_count: renderedList.length },
       });
       results.push({ to, ...res });
     }
@@ -242,9 +244,11 @@ async function main() {
       classification: 'promotional',
       locale: 'no',
       sourcePath: SOURCE_PATH_NEW,
-      idempotencySource: SOURCE_PATH_NEW,
-      idempotencyEntity: 'customer',
-      idempotencyId: item.person.email,
+      idempotency: {
+        source: SOURCE_PATH_NEW,
+        entity: 'customer',
+        id: item.person.email,
+      },
       sendImmediately: false,
       metadata: {
         campaign: SOURCE_PATH_NEW,
