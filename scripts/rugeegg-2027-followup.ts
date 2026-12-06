@@ -215,16 +215,16 @@ async function main() {
     for (const to of PREVIEW_RECIPIENTS) {
       const res = await dispatchEmail({
         to,
-        subject: `[FORHÅNDSVISNING V2] ${SUBJECT}`,
+        subject: `[FORHÅNDSVISNING V3] ${SUBJECT}`,
         html: previewHtml,
         classification: 'transactional',
         locale: 'no',
-        sourcePath: 'preview:rugeegg-2027-followup-v2',
-        idempotencySource: 'preview-rugeegg-2027-v2',
+        sourcePath: 'preview:rugeegg-2027-followup-v3',
+        idempotencySource: 'preview-rugeegg-2027-v3',
         idempotencyEntity: 'rugeegg-2027-followup',
         idempotencyId: `${to}-${Date.now()}`,
-        sendImmediately: true,
-        metadata: { preview_only: true, version: 'v2', recipient_count: renderedList.length },
+        sendImmediately: false,
+        metadata: { preview_only: true, version: 'v3', recipient_count: renderedList.length },
       });
       results.push({ to, ...res });
     }
