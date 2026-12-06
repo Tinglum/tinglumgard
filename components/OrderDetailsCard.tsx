@@ -98,12 +98,8 @@ export function OrderDetailsCard({ order, canEdit, onPayRemainder, onRefresh }: 
     0
   ) || 0;
   const baseRemainder = Math.max(0, order.remainder_amount - extrasTotal);
-  const remainderDueDate = new Date('2026-11-16');
-  const formattedDueDate = remainderDueDate.toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  // The remainder is paid when the customer collects the box, not by a fixed date.
+  const formattedDueDate = lang === 'en' ? 'at pickup' : 'ved henting';
 
   // Determine next action
   function getNextAction() {

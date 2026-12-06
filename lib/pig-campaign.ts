@@ -35,9 +35,10 @@ export function pigShareHubUrl(code: string, via?: 'whatsapp' | 'facebook' | 'sm
   return url.toString();
 }
 
-export function pigShareMessage(code: string, lang = 'no') {
+export function pigShareMessage(code: string, lang = 'no', options?: { isAmbassador?: boolean }) {
   const shareUrl = pigShareDisplayUrl(code);
-  if (isPigAmbassadorCode(code)) {
+  const ambassador = options?.isAmbassador ?? isPigAmbassadorCode(code);
+  if (ambassador) {
     return lang === 'no'
       ? `Tips til julemiddagen! Her får du 15 % rabatt på kjøttboks fra utegående ullgris (Mangalitsa) på Tinglum Gård. Levering i Trondheim 20. des og langs E6/Oslo 21. des. Se boksene her: ${shareUrl}`
       : `Christmas dinner tip! Here is a link for 15% off a free-range Mangalitsa pork box from Tinglum Farm. Delivery in Trondheim 20 Dec and E6/Oslo 21 Dec. See the boxes here: ${shareUrl}`;
@@ -47,9 +48,9 @@ export function pigShareMessage(code: string, lang = 'no') {
     : `I've ordered Mangalitsa pork from Tinglum Farm! You get 15% off your box through my link. When you order and pay the deposit, I also earn credit towards my box. See the contents, prices and collection options: ${shareUrl}`;
 }
 
-export function pigShareLinks(code: string, lang = 'no') {
+export function pigShareLinks(code: string, lang = 'no', options?: { isAmbassador?: boolean }) {
   const url = pigShareUrl(code);
-  const message = pigShareMessage(code, lang);
+  const message = pigShareMessage(code, lang, options);
   return {
     url,
     message,

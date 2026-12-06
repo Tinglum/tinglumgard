@@ -326,7 +326,7 @@
     q8: "How long does vacuum-packed meat last in the freezer?",
     a8: "Vacuum-packed and frozen, the meat keeps for 12-18 months without quality loss. Labels on each pack show contents and date, so you always have full overview.",
     q9: "How does the deposit payment work?",
-    a9: "You pay 50% as a deposit via Vipps when you order, and the rest before delivery (by 5 December). The deposit secures your spot and kicks off production.",
+    a9: "You pay 50% as a deposit via Vipps when you order, and the rest when you collect your box. The deposit secures your spot and kicks off production.",
     q10: "Can I share a box with someone?",
     a10: "Absolutely! Many customers share a larger box with family or friends. Choose a bigger box and divide it yourselves, everything is already portioned and labeled, making it easy to split.",
     q11: "Do you deliver outside Trøndelag?",
@@ -341,7 +341,7 @@
     pageTitle: "Reserve your box",
     subtitle: "Reserve your box with Vipps",
     selectSize:
-      "Choose your box, rib cut and any extras. Your deposit, discount and collection option are shown before payment. The balance is due before delivery.",
+      "Choose your box, rib cut and any extras. Your deposit, discount and collection option are shown before payment. The balance is paid at pickup.",
 
     // Steps
     stepSize: "Size",
@@ -389,7 +389,7 @@
       atDelivery: "5 December",
       total: "total",
       tooltip:
-        "You pay 50% as a deposit now, and the rest before delivery (by 5 December).",
+        "You pay 50% as a deposit now, and the rest when you collect your box.",
     },
 
     ribbeMeta: {
@@ -476,7 +476,7 @@
     deposit50Percent: "Advance payment (50%)",
     friendDiscount: "Friend discount (-20%)",
     discountCode: "Discount code",
-    remainderBeforeDelivery: "Balance before delivery",
+    remainderBeforeDelivery: "Balance at pickup",
     extraProducts: "Extra products",
     onlyOneDiscount: "Only one discount code can be used per order",
     hasDiscountCode: "Have a code?",
@@ -1239,7 +1239,7 @@
         ],
         bullets: [
           "Upon ordering, a deposit of 50% of the total amount is paid.",
-          "The remaining amount is paid before delivery, according to information provided at the time of order.",
+          "The remaining amount is paid at pickup, according to information provided at the time of order.",
         ],
       },
       {
@@ -2330,7 +2330,7 @@
     sizesHeading: "Four boxes, same quality",
     sizesLead:
       "Pick the box that fits your household. Total price is shown, payment is split in two.",
-    sizesNote: "The deposit secures your spot. The remainder is paid before delivery.",
+    sizesNote: "The deposit secures your spot. The remainder is paid at pickup.",
     sizesFoundationNote:
       "Every box shares the same solid foundation - ribs are always included. What makes each box unique is the special cuts on top.",
     boxContentsLabel: "What's in the box",
@@ -2339,30 +2339,24 @@
     addToCalendar: "Add to calendar",
     paymentSummary: "How you pay",
     paymentDepositLabel: "Deposit",
-    paymentRemainderLabel: "Remainder before delivery",
-    paymentNote: "We send payment details well before delivery.",
+    paymentRemainderLabel: "Remainder at pickup",
+    paymentNote: "You pay the remainder with Vipps when you collect your box.",
     timelineTitle: "How it works",
     timelineHeading: "From reservation to delivery",
     timelineLead: "Simple steps from now to December.",
     timelineScarcity: "Ordering closes when the season is fully reserved.",
     timelineSteps: [
       {
-        week: "5 December",
-        date: "2026-12-05",
-        title: "Remainder payment",
-        body: "Pay the remaining balance before slaughter.",
-      },
-      {
-        week: "Week 50 · 7–13 December",
-        date: "2026-12-07",
+        week: "Week 50 · 8 December",
+        date: "2026-12-08",
         title: "Slaughter and packing",
-        body: "The pigs are slaughtered locally the week after the balance is due.",
+        body: "The pigs are slaughtered locally, then cut and vacuum packed.",
       },
       {
-        week: "12–15 December",
-        date: "2026-12-12",
-        title: "Pickup",
-        body: "Boxes are ready for collection according to your chosen option.",
+        week: "From 18 December",
+        date: "2026-12-18",
+        title: "Pickup and remainder payment",
+        body: "Boxes are ready for collection according to your chosen option. The remainder is paid at pickup.",
       },
       {
         week: "19–20 December",
@@ -2454,7 +2448,7 @@
     statusLabel: "Status",
     nextStepsTitle: "Next steps",
     statusDraft: "Waiting for deposit",
-    statusDepositPaid: "Deposit paid - waiting for remainder",
+    statusDepositPaid: "Deposit paid - remainder due at pickup",
     statusPaid: "Fully paid",
     statusReadyForPickup: "Ready for pickup",
     statusCompleted: "Completed",
@@ -2475,7 +2469,7 @@
     syncingBody: "Payment received, updating order details...",
     depositConfirmedTitle: "Deposit confirmed!",
     depositConfirmedBody:
-      "We have received your deposit. You will receive a reminder for remainder payment about 2 weeks before pickup.",
+      "We have received your deposit. You pay the remainder when you collect your box.",
     fullyPaidTitle: "Fully paid!",
     fullyPaidBody: "Thank you for full payment. Your order will be prepared for pickup.",
     step1DoneTitle: "Deposit paid",
@@ -2487,9 +2481,9 @@
     myPage: "My page",
     step3Title: "The pigs are growing",
     step3Body: "The pigs live on the farm through {year} and are slaughtered locally in December.",
-    step4Title: "Pay the balance before collection",
+    step4Title: "Pay the balance at pickup",
     step4Body:
-      "The balance is due before collection. Earned referral credit reduces the box balance; transport and extras are additional.",
+      "The balance is paid at pickup. Earned referral credit reduces the box balance; transport and extras are additional.",
     step5Title: "Boxes are ready for pickup",
     step5Body: "Trondheim: 20 December. E6 meeting points and Majorstuen, Oslo: 21 December. Farm collection is by arrangement. Exact locations and times are confirmed before collection.",
     myOrders: "See my orders",
@@ -2501,8 +2495,8 @@
     orderedHint: "Your order is registered and deposit is complete",
     growing: "Production",
     growingHint: "The woolly pigs are growing on the farm",
-    slaughter: "Remainder payment and slaughter",
-    slaughterHint: "Pay the remainder, then slaughter and packing start",
+    slaughter: "Slaughter and remainder payment",
+    slaughterHint: "Slaughter and packing. The remainder is paid when you collect your box",
     delivery: "Ready for pickup",
     deliveryHint: "Your order is ready for handover",
   },
@@ -2716,8 +2710,8 @@
   orderDetailsCard: {
     nextActionCompleted: "Order complete",
     nextActionReady: "Ready for pickup - see details below",
-    nextActionPaymentDue: "Remainder payment of {currency} {amount} is due",
-    nextActionLocked: "Order locked - waiting for remainder payment",
+    nextActionPaymentDue: "Remainder payment of {currency} {amount} is due at pickup",
+    nextActionLocked: "Order locked - remainder is paid at pickup",
     nextActionWaitingDeposit: "Waiting for deposit payment",
     nextActionProcessing: "Everything looks good - we will keep you updated",
     deliveryTypePickupFarm: "Pickup at farm",
@@ -2740,7 +2734,7 @@
     estimatedReadyNow: "Ready now!",
     estimatedWeekRange: "12–15 December 2026",
     payRemainder: "Pay remainder",
-    dueDate: "Pay by",
+    dueDate: "Due",
     earlyPaymentHint:
       "Extra products are confirmed when the remainder is paid. Any product shown as available in the extras view at that time can be added. Selection may vary because each cut has limited availability.",
     statusPaymentRemaining: "Payment remaining",
@@ -2759,7 +2753,7 @@
     boxRemainder: "Box remainder",
     extraProducts: "Extra products",
     remainderTotal: "Remainder total",
-    remainderDueDate: "Pay by",
+    remainderDueDate: "Due",
     timelineLabel: "Timeline",
     timelineExpand: "Show details",
     timelineCollapse: "Hide details",
@@ -2829,7 +2823,7 @@
     takeCredit110: "Take 110% credit",
     payRemainderTitle: "Pay remainder",
     orderLabel: "Order",
-    dueDate: "Pay by",
+    dueDate: "Due",
     earlyPaymentHint:
       "Extra products are confirmed when the remainder is paid. Any product shown as available in the extras view at that time can be added. Selection may vary because each cut has limited availability.",
     back: "Back",
@@ -4407,7 +4401,7 @@
       showSummary: 'Show summary',
       processing: 'Processing...',
       orderWithVipps: 'Order with Vipps',
-      depositInfo: 'You pay a 30% deposit (kr {deposit}) now. Remainder (kr {remainder}) due before pickup.',
+      depositInfo: 'You pay a 30% deposit (kr {deposit}) now. Remainder (kr {remainder}) due at pickup.',
       sexDisclaimer: 'Note: Before week 10, chickens are sold without sex guarantee. From week 10 you can choose roosters, and we guarantee hens if you do not.',
       unhatchedWishlistDisclaimer: 'Note: Some of these chickens have not hatched yet. The final number of chicks, the hen/rooster split, and survival are therefore uncertain, so this order works more like a wishlist for now. If anything happens, you will of course receive a full refund.',
       futureLiveBirdDisclaimer: 'Note: These are live birds, and when you order more than two weeks ahead things can still happen along the way. We therefore cannot guarantee the order exactly as requested, but a full refund will be given if we cannot fulfil it.',

@@ -904,6 +904,86 @@ async function fetchEggOrderForLifecycle(orderId: string) {
   return null;
 }
 
+async function fetchEggOrdersForLifecycleBulk(statuses: string[]): Promise<any[]> {
+  const selectClauses = [
+    `
+      id,
+      order_number,
+      customer_name,
+      customer_email,
+      status,
+      week_number,
+      year,
+      delivery_monday,
+      remainder_due_date,
+      remainder_amount,
+      deposit_amount,
+      total_amount,
+      quantity,
+      price_per_egg,
+      tracking_number,
+      marked_shipped_at,
+      updated_at,
+      delivery_method,
+      delivery_fee,
+      pickup_date,
+      egg_breeds!egg_orders_breed_id_fkey(name, name_no, name_en),
+      egg_order_additions(
+        quantity,
+        price_per_egg,
+        subtotal,
+        egg_breeds!egg_order_additions_breed_id_fkey(name, name_no, name_en)
+      )
+    `,
+    `
+      id,
+      order_number,
+      customer_name,
+      customer_email,
+      status,
+      week_number,
+      year,
+      delivery_monday,
+      remainder_due_date,
+      remainder_amount,
+      deposit_amount,
+      total_amount,
+      quantity,
+      price_per_egg,
+      tracking_number,
+      marked_shipped_at,
+      updated_at,
+      delivery_method,
+      delivery_fee,
+      pickup_date,
+      egg_breeds!egg_orders_breed_id_fkey(name),
+      egg_order_additions(
+        quantity,
+        price_per_egg,
+        subtotal,
+        egg_breeds!egg_order_additions_breed_id_fkey(name)
+      )
+    `,
+  ] as const;
+
+  let lastError: unknown = null;
+  for (const selectClause of selectClauses) {
+    const { data, error } = await supabaseAdmin
+      .from('egg_orders')
+      .select(selectClause)
+      .in('status', statuses);
+
+    if (!error) return data || [];
+    lastError = error;
+    if (!isMissingLifecycleColumnError(error)) {
+      throw error;
+    }
+  }
+
+  if (lastError) throw lastError;
+  return [];
+}
+
 type EggAvailableInventoryRow = {
   eggs_available?: number | null;
   eggs_allocated?: number | null;
@@ -1048,6 +1128,31 @@ async function fetchChickenOrderForLifecycle(orderId: string) {
   return lastResult.order;
 }
 
+async function fetchChickenOrdersForLifecycleBulk(statuses: string[]): Promise<any[]> {
+  const selectClauses = [
+    '*, chicken_breeds(*), chicken_hatches(hatch_date), chicken_order_additions(*, chicken_breeds(*), chicken_hatches(hatch_date))',
+    'id, order_number, customer_name, customer_email, status, pickup_monday, pickup_date, pickup_time, pickup_week, delivery_method, delivery_fee_nok, total_amount_nok, deposit_amount_nok, remainder_amount_nok, quantity_hens, quantity_roosters, price_per_hen_nok, price_per_rooster_nok, age_weeks_at_pickup, created_at, updated_at, chicken_breeds(name, name_no, name_en, rooster_price_nok), chicken_hatches(hatch_date), chicken_order_additions(*, chicken_breeds(name, name_no, name_en, rooster_price_nok), chicken_hatches(hatch_date))',
+    'id, order_number, customer_name, customer_email, status, pickup_monday, pickup_date, pickup_time, pickup_week, delivery_method, delivery_fee_nok, total_amount_nok, deposit_amount_nok, remainder_amount_nok, quantity_hens, quantity_roosters, price_per_hen_nok, price_per_rooster_nok, created_at, updated_at, chicken_breeds(name, name_no, name_en, rooster_price_nok), chicken_hatches(hatch_date), chicken_order_additions(*, chicken_breeds(name, name_no, name_en, rooster_price_nok), chicken_hatches(hatch_date))',
+  ] as const;
+
+  let lastError: unknown = null;
+  for (const selectClause of selectClauses) {
+    const { data, error } = await supabaseAdmin
+      .from('chicken_orders')
+      .select(selectClause)
+      .in('status', statuses);
+
+    if (!error) return data || [];
+    lastError = error;
+    if (!isMissingLifecycleColumnError(error)) {
+      throw error;
+    }
+  }
+
+  if (lastError) throw lastError;
+  return [];
+}
+
 async function getLifecycleConfig(): Promise<LifecycleConfig> {
   const keys = [
     'email_trigger_timezone',
@@ -1107,12 +1212,24 @@ async function getLifecycleConfig(): Promise<LifecycleConfig> {
   };
 }
 
+let lifecycleSeedVerifiedAt = 0;
+const LIFECYCLE_SEED_CACHE_TTL_MS = 10 * 60 * 1000;
+
 export async function ensureLifecycleSeedData(): Promise<{
   ok: boolean;
   missingTables: string[];
   seededTemplateKeys: string[];
   seededFlowKeys: string[];
 }> {
+  if (Date.now() - lifecycleSeedVerifiedAt < LIFECYCLE_SEED_CACHE_TTL_MS) {
+    return {
+      ok: true,
+      missingTables: [],
+      seededTemplateKeys: LIFECYCLE_TEMPLATE_SEEDS.map((entry) => entry.templateKey),
+      seededFlowKeys: LIFECYCLE_FLOW_SEEDS.map((entry) => entry.flowKey),
+    };
+  }
+
   const schema = await getEmailSchemaStatus(['email_templates', 'email_flows']);
   if (!schema.ready) {
     return {
@@ -1191,6 +1308,8 @@ export async function ensureLifecycleSeedData(): Promise<{
     .eq('flow_key', 'egg.delivery.day_before');
   if (legacyEggDayBeforeFlowUpdateError) throw legacyEggDayBeforeFlowUpdateError;
 
+  lifecycleSeedVerifiedAt = Date.now();
+
   return {
     ok: true,
     missingTables: [],
@@ -1233,35 +1352,161 @@ async function getFlowMap(): Promise<Map<string, FlowDefinition>> {
   return map;
 }
 
-async function insertFlowInstance(row: {
-  flowId: string;
-  flowKey: string;
-  productScope: string;
-  entityType: string;
-  entityId: string;
-  triggerDateKey: string;
-  scheduledFor: string;
+type PreloadedFlowInstance = {
+  id: string;
+  status: string;
+  scheduledFor: string | null;
   toEmail: string | null;
-  locale: 'no' | 'en';
-  payload: Record<string, unknown>;
-  metadata: Record<string, unknown>;
-}): Promise<boolean> {
-  const { error } = await supabaseAdmin.from('email_flow_instances').insert({
-    flow_id: row.flowId,
-    flow_key: row.flowKey,
-    product_scope: row.productScope,
-    entity_type: row.entityType,
-    entity_id: row.entityId,
-    trigger_date_key: row.triggerDateKey,
-    scheduled_for: row.scheduledFor,
-    status: 'scheduled',
-    to_email: row.toEmail,
-    locale: row.locale,
-    payload: row.payload,
-    metadata: row.metadata,
-  });
+};
 
-  if (!error) return true;
+function flowInstanceCacheKey(
+  flowKey: string,
+  entityType: string,
+  entityId: string,
+  triggerDateKey: string
+): string {
+  return `${flowKey}|${entityType}|${entityId}|${triggerDateKey}`;
+}
+
+async function preloadFlowInstancesForEntityType(entityType: string): Promise<{
+  byKey: Map<string, PreloadedFlowInstance>;
+  activeEggPaymentOrderIds: Set<string>;
+  legacyPlusOneOrderIds: Set<string>;
+}> {
+  const byKey = new Map<string, PreloadedFlowInstance>();
+  const activeEggPaymentOrderIds = new Set<string>();
+  const legacyPlusOneOrderIds = new Set<string>();
+
+  const PAGE_SIZE = 1000;
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabaseAdmin
+      .from('email_flow_instances')
+      .select('id, flow_key, entity_type, entity_id, trigger_date_key, status, scheduled_for, to_email')
+      .eq('entity_type', entityType)
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) throw error;
+    const rows = data || [];
+    for (const row of rows) {
+      const flowKey = String(row.flow_key || '');
+      const entityId = String(row.entity_id || '');
+      const triggerDateKey = String(row.trigger_date_key || '');
+      const status = String(row.status || '');
+      byKey.set(flowInstanceCacheKey(flowKey, entityType, entityId, triggerDateKey), {
+        id: String(row.id || ''),
+        status,
+        scheduledFor: row.scheduled_for ? String(row.scheduled_for) : null,
+        toEmail: row.to_email ? String(row.to_email) : null,
+      });
+
+      if (
+        entityType === 'egg_order' &&
+        (flowKey === 'egg.remainder.reminder' || flowKey === 'egg.order.forfeited') &&
+        (status === 'scheduled' || status === 'enqueued')
+      ) {
+        activeEggPaymentOrderIds.add(entityId);
+      }
+
+      if (
+        entityType === 'egg_order' &&
+        flowKey === 'egg.delivery.day_before' &&
+        triggerDateKey.startsWith('shipped-followup:')
+      ) {
+        legacyPlusOneOrderIds.add(entityId);
+      }
+    }
+
+    if (rows.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+
+  return { byKey, activeEggPaymentOrderIds, legacyPlusOneOrderIds };
+}
+
+async function insertFlowInstance(
+  row: {
+    flowId: string;
+    flowKey: string;
+    productScope: string;
+    entityType: string;
+    entityId: string;
+    triggerDateKey: string;
+    scheduledFor: string;
+    toEmail: string | null;
+    locale: 'no' | 'en';
+    payload: Record<string, unknown>;
+    metadata: Record<string, unknown>;
+  },
+  existingCache?: Map<string, PreloadedFlowInstance>
+): Promise<boolean> {
+  const cacheKey = flowInstanceCacheKey(row.flowKey, row.entityType, row.entityId, row.triggerDateKey);
+
+  if (existingCache) {
+    const cached = existingCache.get(cacheKey);
+    if (cached) {
+      if (cached.status !== 'scheduled') {
+        return false;
+      }
+
+      // Skip redundant update if the scheduled row already has the same schedule and recipient.
+      if (cached.scheduledFor === row.scheduledFor && cached.toEmail === (row.toEmail || null)) {
+        return false;
+      }
+
+      const { error: updateError } = await supabaseAdmin
+        .from('email_flow_instances')
+        .update({
+          flow_id: row.flowId,
+          product_scope: row.productScope,
+          scheduled_for: row.scheduledFor,
+          to_email: row.toEmail,
+          locale: row.locale,
+          payload: row.payload,
+          metadata: row.metadata,
+          last_error: null,
+        })
+        .eq('id', cached.id)
+        .eq('status', 'scheduled');
+
+      if (updateError) throw updateError;
+      cached.scheduledFor = row.scheduledFor;
+      cached.toEmail = row.toEmail || null;
+      return false;
+    }
+  }
+
+  const { data: insertedRow, error } = await supabaseAdmin
+    .from('email_flow_instances')
+    .insert({
+      flow_id: row.flowId,
+      flow_key: row.flowKey,
+      product_scope: row.productScope,
+      entity_type: row.entityType,
+      entity_id: row.entityId,
+      trigger_date_key: row.triggerDateKey,
+      scheduled_for: row.scheduledFor,
+      status: 'scheduled',
+      to_email: row.toEmail,
+      locale: row.locale,
+      payload: row.payload,
+      metadata: row.metadata,
+    })
+    .select('id')
+    .maybeSingle();
+
+  if (!error) {
+    if (existingCache) {
+      existingCache.set(cacheKey, {
+        id: String(insertedRow?.id || ''),
+        status: 'scheduled',
+        scheduledFor: row.scheduledFor,
+        toEmail: row.toEmail || null,
+      });
+    }
+    return true;
+  }
   const duplicate =
     String(error.code || '') === '23505' || String(error.message || '').toLowerCase().includes('duplicate');
   if (duplicate) {
@@ -1641,10 +1886,13 @@ async function materializePigFlowInstances(flowMap: Map<string, FlowDefinition>,
   const dueDate = parseIsoDate(config.pigRemainderDueDate);
   if (!dueDate) return 0;
 
-  const { data: orders } = await supabaseAdmin
-    .from('orders')
-    .select('id, order_number, customer_name, customer_email, status, remainder_amount, deposit_amount, total_amount, box_size, mangalitsa_preset_id, created_at')
-    .in('status', ['deposit_paid', 'paid', 'ready_for_pickup', 'completed']);
+  const [{ data: orders }, { byKey: existingCache }] = await Promise.all([
+    supabaseAdmin
+      .from('orders')
+      .select('id, order_number, customer_name, customer_email, status, remainder_amount, deposit_amount, total_amount, box_size, mangalitsa_preset_id, created_at')
+      .in('status', ['deposit_paid', 'paid', 'ready_for_pickup', 'completed']),
+    preloadFlowInstancesForEntityType('order'),
+  ]);
 
   let inserted = 0;
   const nowMs = Date.now();
@@ -1682,7 +1930,7 @@ async function materializePigFlowInstances(flowMap: Map<string, FlowDefinition>,
         flow_key: explainerFlow.flow_key,
         trigger_offset_days: config.pigPostOrderExplainerDelayDays,
       },
-    });
+    }, existingCache);
     if (explainerInserted) inserted += 1;
 
     const reminderDates = config.pigRemainderReminderDays
@@ -1734,7 +1982,7 @@ async function materializePigFlowInstances(flowMap: Map<string, FlowDefinition>,
           flow_key: reminderFlow.flow_key,
           trigger_offset_days: reminder.days,
         },
-      });
+      }, existingCache);
       if (reminderInserted) inserted += 1;
     }
   }
@@ -1789,27 +2037,34 @@ async function materializeEggFlowInstances(flowMap: Map<string, FlowDefinition>,
   const choosePickupDayFlow = flowMap.get('egg.pickup.choose_day');
   if (!reminderFlow || !dayBeforeFlow || !forfeitFlow) return 0;
 
-  const { data: orders } = await supabaseAdmin
-    .from('egg_orders')
-    .select(
-      'id, order_number, customer_name, customer_email, status, week_number, delivery_monday, remainder_due_date, remainder_amount, deposit_amount, total_amount, quantity, tracking_number, marked_shipped_at, updated_at, delivery_method, pickup_date, egg_breeds(name)'
-    )
-    .in('status', ['deposit_paid', 'fully_paid', 'preparing', 'shipped', 'delivered']);
+  const [orders, { byKey: existingCache, activeEggPaymentOrderIds, legacyPlusOneOrderIds }] = await Promise.all([
+    fetchEggOrdersForLifecycleBulk(['deposit_paid', 'fully_paid', 'preparing', 'shipped', 'delivered']),
+    preloadFlowInstancesForEntityType('egg_order'),
+  ]);
 
   let inserted = 0;
+  const nowUtc = new Date();
+  const staleShippedCutoffMs = nowUtc.getTime() - 21 * 24 * 60 * 60 * 1000;
 
   for (const order of orders || []) {
     const orderId = String(order.id);
     try {
-      const nowUtc = new Date();
-      const detailedOrder = (await fetchEggOrderForLifecycle(orderId)) || order;
+      const eggStatus = String(order.status || '');
+      if ((eggStatus === 'shipped' || eggStatus === 'delivered') && !activeEggPaymentOrderIds.has(orderId)) {
+        const shippedAtRaw = String(order.marked_shipped_at || order.updated_at || '');
+        const shippedAtMs = shippedAtRaw ? Date.parse(shippedAtRaw) : Number.NaN;
+        if (!Number.isNaN(shippedAtMs) && shippedAtMs < staleShippedCutoffMs) {
+          continue;
+        }
+      }
+
+      const detailedOrder = order;
       const toEmail = normalizeEmail(order.customer_email);
       const locale: 'no' | 'en' = 'no';
       const orderUrl = customerOrderLink('eggs', orderId, config.appBaseUrl);
       const deliveryYmd = parseIsoDate(String(order.delivery_monday || ''));
       if (!deliveryYmd) continue;
       const deliveryYmdSafe = deliveryYmd;
-      const eggStatus = String(order.status || '');
       const eggSummaryNo = summarizeEggOrderLines(detailedOrder as any, 'no');
       const eggSummaryEn = summarizeEggOrderLines(detailedOrder as any, 'en');
       const eggBreedNameNo = eggSummaryNo.breedLabel || String((order as any).egg_breeds?.name || 'Rugeegg');
@@ -1885,7 +2140,7 @@ async function materializeEggFlowInstances(flowMap: Map<string, FlowDefinition>,
                 delivery_anchor: ymdToKey(deliveryYmdSafe),
                 due_anchor: explicitDueDate ? ymdToKey(explicitDueDate) : null,
               },
-            });
+            }, existingCache);
             if (reminderInserted) inserted += 1;
           }
 
@@ -1913,13 +2168,13 @@ async function materializeEggFlowInstances(flowMap: Map<string, FlowDefinition>,
                 flow_key: forfeitFlow.flow_key,
                 trigger_offset_days: 0,
               },
-            });
+            }, existingCache);
             if (forfeitInserted) inserted += 1;
           }
-        } else {
+        } else if (activeEggPaymentOrderIds.has(orderId)) {
           await reconcileEggPaymentDependentFlowInstances(orderId, 'order_fully_paid');
         }
-      } else {
+      } else if (activeEggPaymentOrderIds.has(orderId)) {
         await reconcileEggPaymentDependentFlowInstances(orderId, 'order_no_longer_remainder_due');
       }
 
@@ -1967,7 +2222,7 @@ async function materializeEggFlowInstances(flowMap: Map<string, FlowDefinition>,
               trigger_offset_days: 1,
               delivery_anchor: ymdToKey(deliveryYmdSafe),
             },
-          });
+          }, existingCache);
           if (dayBeforeInserted) inserted += 1;
         }
       }
@@ -1976,15 +2231,7 @@ async function materializeEggFlowInstances(flowMap: Map<string, FlowDefinition>,
         const shippedAtRaw = String(order.marked_shipped_at || order.updated_at || '');
         const shippedAt = shippedAtRaw ? new Date(shippedAtRaw) : null;
         if (shippedAt && !Number.isNaN(shippedAt.getTime())) {
-          const legacyPlusOneCount = await supabaseAdmin
-            .from('email_flow_instances')
-            .select('id', { count: 'exact', head: true })
-            .eq('entity_type', 'egg_order')
-            .eq('entity_id', orderId)
-            .eq('flow_key', 'egg.delivery.day_before')
-            .like('trigger_date_key', 'shipped-followup:%');
-
-          if ((legacyPlusOneCount.count || 0) === 0) {
+          if (!legacyPlusOneOrderIds.has(orderId)) {
             const shippedYmd = getZonedDateTimeParts(shippedAt, config.timezone);
             const followupYmd = addDays(
               {
@@ -2046,7 +2293,7 @@ async function materializeEggFlowInstances(flowMap: Map<string, FlowDefinition>,
                   flow_key: shippedPlusOneFlow.flow_key,
                   trigger_offset_days: EGG_SHIPPED_PLUS_ONE_DELAY_DAYS,
                 },
-              });
+              }, existingCache);
               if (shippedPlusOneInserted) inserted += 1;
             }
           }
@@ -2093,7 +2340,7 @@ async function materializeEggFlowInstances(flowMap: Map<string, FlowDefinition>,
               trigger_offset_days: 7,
               delivery_anchor: ymdToKey(deliveryYmdSafe),
             },
-          });
+          }, existingCache);
           if (chooseInserted) inserted += 1;
         }
       }
@@ -2142,7 +2389,7 @@ async function materializeEggFlowInstances(flowMap: Map<string, FlowDefinition>,
                 flow_key: hatchFollowupFlow.flow_key,
                 trigger_offset_days: EGG_HATCH_FOLLOWUP_DELAY_DAYS,
               },
-            });
+            }, existingCache);
             if (hatchFollowupInserted) inserted += 1;
           }
         }
@@ -2166,15 +2413,15 @@ async function materializeChickenFlowInstances(flowMap: Map<string, FlowDefiniti
   const choosePickupDayFlow = flowMap.get('chicken.choose_pickup_day');
   if (!readyFlow || !pickupReminderFlow) return 0;
 
-  const { data: orders } = await supabaseAdmin
-    .from('chicken_orders')
-    .select('id, order_number, customer_name, customer_email, status, pickup_monday, pickup_date, pickup_week, remainder_amount_nok, created_at')
-    .in('status', ['deposit_paid', 'ready_for_pickup', 'fully_paid']);
+  const [orders, { byKey: existingCache }] = await Promise.all([
+    fetchChickenOrdersForLifecycleBulk(['deposit_paid', 'ready_for_pickup', 'fully_paid']),
+    preloadFlowInstancesForEntityType('chicken_order'),
+  ]);
 
   let inserted = 0;
   for (const order of orders || []) {
     const orderId = String(order.id);
-    const detailedOrder = (await fetchChickenOrderForLifecycle(orderId)) || order;
+    const detailedOrder = order;
     const chickenSummary = summarizeChickenOrderLines(detailedOrder as any);
     const breedNameNo =
       buildChickenBreedAgeLabel(chickenSummary.lines, 'no') || String((order as any).breed_name || 'Kyllinger');
@@ -2244,7 +2491,7 @@ async function materializeChickenFlowInstances(flowMap: Map<string, FlowDefiniti
           flow_key: readyFlow.flow_key,
           trigger_offset_days: config.chickenAutoReadyDaysBefore,
         },
-      });
+      }, existingCache);
       if (readyInserted) inserted += 1;
     }
 
@@ -2288,7 +2535,7 @@ async function materializeChickenFlowInstances(flowMap: Map<string, FlowDefiniti
             flow_key: choosePickupDayFlow.flow_key,
             trigger_offset_days: config.chickenChoosePickupDayBefore,
           },
-        });
+        }, existingCache);
         if (chooseInserted) inserted += 1;
       }
     }
@@ -2350,7 +2597,7 @@ async function materializeChickenFlowInstances(flowMap: Map<string, FlowDefiniti
           flow_key: pickupReminderFlow.flow_key,
           trigger_offset_days: reminder.days,
         },
-      });
+      }, existingCache);
       if (reminderInserted) inserted += 1;
     }
   }

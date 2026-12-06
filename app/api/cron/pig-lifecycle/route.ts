@@ -32,8 +32,6 @@ export async function GET(request: NextRequest) {
 
   const now = new Date();
   const threeDaysAgoIso = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000).toISOString();
-  const isPreSlaughterWindow =
-    now.getUTCFullYear() === 2026 && now.getUTCMonth() === 11 && now.getUTCDate() >= 4 && now.getUTCDate() <= 10;
 
   const { data: orders, error } = await supabaseAdmin
     .from('orders')
@@ -72,21 +70,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 2. Early-December pre-slaughter explainer (Dec 4-10, before 2nd-week slaughter)
-    if (isPreSlaughterWindow && order.status === 'deposit_paid') {
-      if (!(await alreadySentTemplate(order.id, 'pig.remainder.explainer.full'))) {
-        try {
-          const res = await sendPigLifecycleEmail({
-            orderId: order.id,
-            templateKey: 'pig.remainder.explainer.full',
-            sourcePath: 'cron.pig-lifecycle',
-          });
-          results.push({ orderNumber: order.order_number, templateKey: 'pig.remainder.explainer.full', sent: res.ok });
-        } catch (err) {
-          logError('cron-pig-lifecycle-explainer', err, { orderId: order.id });
-        }
-      }
-    }
+    // The remainder is paid at pickup, so no pre-slaughter payment explainer is sent.
   }
 
   return NextResponse.json({

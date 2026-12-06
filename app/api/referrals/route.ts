@@ -312,6 +312,19 @@ export async function POST(request: NextRequest) {
         created = true;
       }
 
+      const { data: ownPigOrder, error: ownPigOrderError } = await supabaseAdmin
+        .from('orders')
+        .select('id, box_price_nok, deposit_amount, referral_discount_amount, rebate_discount_amount, mangalitsa_preset:mangalitsa_box_presets(price_nok)')
+        .in('customer_phone', variants)
+        .not('status', 'in', '(draft,cancelled,forfeited,refunded)')
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      if (ownPigOrderError) throw ownPigOrderError;
+
+      const hasPigOrder = Boolean(ownPigOrder);
+
       const { data: referrals, error: referralsError } = await supabaseAdmin
         .from('referrals')
         .select('*')
@@ -327,16 +340,34 @@ export async function POST(request: NextRequest) {
       if (paidOrdersResult.error) throw paidOrdersResult.error;
 
       const qualifying = qualifyingPigReferrals(referrals || [], paidOrdersResult.data || []);
-      const isAmbassador = isPigAmbassadorCode(activeCode.code);
+      const isAmbassador = !hasPigOrder;
       const maxFriends = isAmbassador ? PIG_AMBASSADOR_MAX_FRIENDS : 5;
       const paidFriends = Math.min(maxFriends, qualifying.length);
       const rewardEarnedNok = isAmbassador ? paidFriends * PIG_AMBASSADOR_REWARD_NOK : 0;
       const maxRewardNok = isAmbassador ? PIG_AMBASSADOR_MAX_FRIENDS * PIG_AMBASSADOR_REWARD_NOK : 0;
 
+      const preset = Array.isArray(ownPigOrder?.mangalitsa_preset)
+        ? ownPigOrder?.mangalitsa_preset[0]
+        : ownPigOrder?.mangalitsa_preset;
+      const originalBoxPrice = ownPigOrder
+        ? Math.round(
+            Number(ownPigOrder.box_price_nok) ||
+              (Math.max(Number(ownPigOrder.referral_discount_amount) || 0, Number(ownPigOrder.rebate_discount_amount) || 0) > 0
+                ? (Number(ownPigOrder.deposit_amount) +
+                    Math.max(Number(ownPigOrder.referral_discount_amount) || 0, Number(ownPigOrder.rebate_discount_amount) || 0)) *
+                  2
+                : Number(preset?.price_nok) || Number(ownPigOrder.deposit_amount) * 2)
+          )
+        : 0;
+      const perFriendBoxBonus = Math.round(originalBoxPrice * 0.1);
+      const boxCreditEarned = Math.min(Math.round(originalBoxPrice / 2), paidFriends * perFriendBoxBonus);
+      const boxRemainder = Math.max(0, Math.round(originalBoxPrice / 2) - boxCreditEarned);
+
       return NextResponse.json({
         success: true,
         code: activeCode.code,
         created,
+        hasPigOrder,
         isAmbassador,
         ownerName: (session.name as string | null | undefined) || null,
         ambassadorProgress: {
@@ -346,6 +377,16 @@ export async function POST(request: NextRequest) {
           rewardEarnedNok,
           maxRewardNok,
         },
+        boxProgress: hasPigOrder
+          ? {
+              paidFriends,
+              maxFriends: 5,
+              perFriendNok: perFriendBoxBonus,
+              creditEarnedNok: boxCreditEarned,
+              originalBoxPrice,
+              boxRemainder,
+            }
+          : null,
       });
     }
 

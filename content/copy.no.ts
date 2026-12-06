@@ -326,7 +326,7 @@
     q8: "Hvor lenge holder vakuumpakket kjøtt seg i fryseren?",
     a8: "Vakuumpakket og frossent holder kjøttet seg i 12-18 måneder uten kvalitetstap. Merkelappene på hver pakke viser innhold og dato, så du har full oversikt.",
     q9: "Hvordan fungerer forskuddsbetalingen?",
-    a9: "Du betaler 50 % i forskudd via Vipps ved bestilling, og resten før levering (senest 5. desember). Forskuddet sikrer din plass og setter i gang produksjonen.",
+    a9: "Du betaler 50 % i forskudd via Vipps ved bestilling, og resten når du henter boksen. Forskuddet sikrer din plass og setter i gang produksjonen.",
     q10: "Kan jeg dele en kasse med noen?",
     a10: "Ja, det går fint! Mange kunder deler en større kasse med familie eller venner. Velg en større kasse og del opp selv - alt er allerede porsjonert og merket, så det er enkelt å fordele.",
     q11: "Leverer dere utenfor Trøndelag?",
@@ -341,7 +341,7 @@
     pageTitle: "Reserver din boks",
     subtitle: "Reserver din boks med Vipps",
     selectSize:
-      "Velg boks, ribbetype og eventuelle tilvalg. Forskudd, rabatt og hentevalg vises før betaling. Resten betales før levering.",
+      "Velg boks, ribbetype og eventuelle tilvalg. Forskudd, rabatt og hentevalg vises før betaling. Resten betales ved henting.",
 
     // Steps
     stepSize: "Boks",
@@ -389,7 +389,7 @@
       atDelivery: "5. desember",
       total: "totalt",
       tooltip:
-        "Du betaler 50 % i forskudd nå, og resten før levering (senest 5. desember).",
+        "Du betaler 50 % i forskudd nå, og resten når du henter boksen.",
     },
 
     ribbeMeta: {
@@ -476,7 +476,7 @@
     deposit50Percent: "Forskudd (50%)",
     friendDiscount: "Vennerabatt (-20%)",
     discountCode: "Rabattkode",
-    remainderBeforeDelivery: "Rest før levering",
+    remainderBeforeDelivery: "Rest ved henting",
     extraProducts: "Ekstra produkter",
     onlyOneDiscount: "Kun én rabattkode kan brukes per bestilling",
     hasDiscountCode: "Har du kode?",
@@ -1239,7 +1239,7 @@
         ],
         bullets: [
           "Ved bestilling betales et forskudd på 50 % av totalbeløpet.",
-          "Resterende beløp betales før levering, i henhold til informasjon gitt ved bestilling.",
+          "Resterende beløp betales ved henting, i henhold til informasjon gitt ved bestilling.",
         ],
       },
       {
@@ -2330,7 +2330,7 @@
     sizesHeading: "Fire kasser, samme kvalitet",
     sizesLead:
       "Velg kassen som passer deg og din familie.",
-    sizesNote: "Forskudd sikrer plassen din. Resten betales for levering.",
+    sizesNote: "Forskudd sikrer plassen din. Resten betales ved henting.",
     sizesFoundationNote:
       "Alle boksene har det samme gode grunninnholdet, med ribbe i alle. Det som gjør hver boks unik, er spesialstykkene på toppen.",
     boxContentsLabel: "Innholdet i boksen",
@@ -2339,30 +2339,24 @@
     addToCalendar: "Legg til i kalender",
     paymentSummary: "Slik betaler du",
     paymentDepositLabel: "Forskudd",
-    paymentRemainderLabel: "Restsum for levering",
-    paymentNote: "Vi sender betalingsinfo i god tid for levering.",
+    paymentRemainderLabel: "Restsum ved henting",
+    paymentNote: "Restbeløpet betaler du med Vipps når du henter boksen.",
     timelineTitle: "Slik fungerer det",
     timelineHeading: "Fra reservasjon til levering",
     timelineLead: "Slik går veien fra reservasjon i dag til levering i desember.",
     timelineScarcity: "Bestilling stenger når sesongens kasser er reservert.",
     timelineSteps: [
       {
-        week: "5. desember",
-        date: "2026-12-05",
-        title: "Restbetaling",
-        body: "Betal restbeløpet før slakting.",
-      },
-      {
-        week: "Uke 50 · 7.–13. desember",
-        date: "2026-12-07",
+        week: "Uke 50 · 8. desember",
+        date: "2026-12-08",
         title: "Slakting og pakking",
-        body: "Grisene slaktes lokalt uken etter restbetalingen.",
+        body: "Grisene slaktes lokalt, og kjøttet skjæres ned og vakuumpakkes.",
       },
       {
-        week: "12.–15. desember",
-        date: "2026-12-12",
-        title: "Henting",
-        body: "Kassene er klare for henting etter valgt alternativ.",
+        week: "Fra 18. desember",
+        date: "2026-12-18",
+        title: "Henting og restbetaling",
+        body: "Kassene er klare for henting etter valgt alternativ. Restbeløpet betales ved henting.",
       },
       {
         week: "19.–20. desember",
@@ -2456,7 +2450,7 @@
     statusLabel: "Status",
     nextStepsTitle: "Neste steg",
     statusDraft: "Venter på forskudd",
-    statusDepositPaid: "Forskudd betalt - venter på rest",
+    statusDepositPaid: "Forskudd betalt - rest betales ved henting",
     statusPaid: "Fullstendig betalt",
     statusReadyForPickup: "Klar for henting",
     statusCompleted: "Fullført",
@@ -2477,7 +2471,7 @@
     syncingBody: "Betalingen er mottatt, oppdaterer ordredetaljene...",
     depositConfirmedTitle: "Forskudd bekreftet!",
     depositConfirmedBody:
-      "Vi har mottatt forskudd. Du vil motta en påminnelse om restbetaling ca. 2 uker for henting.",
+      "Vi har mottatt forskudd. Restbeløpet betaler du når du henter boksen.",
     fullyPaidTitle: "Fullstendig betalt!",
     fullyPaidBody: "Takk for full betaling. Din bestilling vil bli klargjort for henting.",
     step1DoneTitle: "Forskudd betalt",
@@ -2489,9 +2483,9 @@
     myPage: "Min side",
     step3Title: "Grisene vokser opp",
     step3Body: "Grisene lever på gården gjennom {year} og blir slaktet lokalt i desember.",
-    step4Title: "Betaling av restbeløpet før utlevering",
+    step4Title: "Betaling av restbeløpet ved henting",
     step4Body:
-      "Restbeløpet betales før utlevering. Opptjent vennebonus trekkes fra resten for selve boksen; transport og tillegg kommer utenom.",
+      "Restbeløpet betales ved henting. Opptjent vennebonus trekkes fra resten for selve boksen; transport og tillegg kommer utenom.",
     step5Title: "Kassene er klare for henting",
     step5Body: "Trondheim: 20. desember. Møtepunkt langs E6 og Majorstuen, Oslo: 21. desember. Henting på gården avtales. Nøyaktig tid og sted bekreftes før utlevering.",
     myOrders: "Se mine ordrer",
@@ -2503,8 +2497,8 @@
     orderedHint: "Bestillingen er registrert og forskuddet er mottatt",
     growing: "Produksjon",
     growingHint: "Ullgrisene vokser opp på gården",
-    slaughter: "Restbetaling og slakt",
-    slaughterHint: "Betal restbeløpet, deretter starter slakting og pakking",
+    slaughter: "Slakt og restbetaling",
+    slaughterHint: "Slakting og pakking. Restbeløpet betales når du henter boksen",
     delivery: "Klar for henting",
     deliveryHint: "Bestillingen er klar for utlevering",
   },
@@ -2718,8 +2712,8 @@
   orderDetailsCard: {
     nextActionCompleted: "Ordren er fullført",
     nextActionReady: "Klar for henting - se detaljer nedenfor",
-    nextActionPaymentDue: "Restbetaling på {currency} {amount} må betales",
-    nextActionLocked: "Ordre låst - venter på restbetaling",
+    nextActionPaymentDue: "Restbetaling på {currency} {amount} betales ved henting",
+    nextActionLocked: "Ordre låst - restbeløpet betales ved henting",
     nextActionWaitingDeposit: "Venter på forskuddsbetaling",
     nextActionProcessing: "Alt er i orden - vi holder deg oppdatert",
     deliveryTypePickupFarm: "Henting på gård",
@@ -2742,7 +2736,7 @@
     estimatedReadyNow: "Klar nå!",
     estimatedWeekRange: "12.–15. desember, 2026",
     payRemainder: "Betal restbeløp",
-    dueDate: "Betal senest",
+    dueDate: "Betales",
     earlyPaymentHint:
       "Ekstraprodukter bekreftes når restbeløpet betales. Produkter som vises i ekstraoversikten da, kan legges til. Utvalget kan variere fordi hver stykningsdel har begrenset tilgjengelighet.",
     statusPaymentRemaining: "Betaling gjenstår",
@@ -2761,7 +2755,7 @@
     boxRemainder: "Restbeløp kasse",
     extraProducts: "Ekstra produkter",
     remainderTotal: "Restbetaling totalt",
-    remainderDueDate: "Betal senest",
+    remainderDueDate: "Betales",
     timelineLabel: "Statuslinje",
     timelineExpand: "Vis detaljer",
     timelineCollapse: "Skjul detaljer",
@@ -2831,7 +2825,7 @@
     takeCredit110: "Ta 110% kreditt",
     payRemainderTitle: "Betal restbeløp",
     orderLabel: "Ordre",
-    dueDate: "Betal senest",
+    dueDate: "Betales",
     earlyPaymentHint:
       "Ekstraprodukter bekreftes når restbeløpet betales. Produkter som vises i ekstraoversikten da, kan legges til. Utvalget kan variere fordi hver stykningsdel har begrenset tilgjengelighet.",
     back: "Tilbake",
@@ -4408,7 +4402,7 @@
       showSummary: 'Vis sammendrag',
       processing: 'Behandler betaling...',
       orderWithVipps: 'Bestill med Vipps',
-      depositInfo: 'Du betaler 30% forskudd (kr {deposit}) nå. Rest (kr {remainder}) betales før henting.',
+      depositInfo: 'Du betaler 30% forskudd (kr {deposit}) nå. Rest (kr {remainder}) betales ved henting.',
       sexDisclaimer: 'Merk: Før uke 10 selger vi kyllinger usortert. Fra uke 10 kan du velge høner eller haner, og vi gir deg pengene tilbake om det skal vise seg at hønen var en hane.',
       unhatchedWishlistDisclaimer: 'Merk: Noen av disse kyllingene er ikke klekket ennå. Antall kyllinger, kjønnsfordeling og overlevelse er derfor usikkert, så denne bestillingen fungerer i praksis som en ønskeliste. Hvis noe skulle skje, får du selvfølgelig full refusjon.',
       futureLiveBirdDisclaimer: 'Merk: Dette er levende dyr, og når du bestiller mer enn to uker fram i tid kan det skje endringer underveis. Vi kan derfor ikke garantere at bestillingen kan oppfylles nøyaktig som ønsket, men du får full refusjon hvis vi ikke kan levere.',

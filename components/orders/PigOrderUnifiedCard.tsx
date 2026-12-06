@@ -77,16 +77,6 @@ interface PigOrderUnifiedCardProps {
   onRefresh: () => void
 }
 
-const toDateOnly = (value: string | Date) => {
-  const date = new Date(value)
-  return new Date(date.toISOString().split('T')[0])
-}
-
-const daysBetween = (future: Date, today: Date) => {
-  const diffMs = future.getTime() - today.getTime()
-  return Math.round(diffMs / (1000 * 60 * 60 * 24))
-}
-
 export function PigOrderUnifiedCard({ order, canEdit, onPayRemainder, onPayDeposit, onRefresh }: PigOrderUnifiedCardProps) {
   const { toast } = useToast()
   const { lang, t } = useLanguage()
@@ -95,7 +85,6 @@ export function PigOrderUnifiedCard({ order, canEdit, onPayRemainder, onPayDepos
   const statusTimelineCopy = t.orderStatusTimeline
   const currency = t.common.currency
   const notProvidedLabel = lang === 'en' ? 'Not provided' : 'Ikke oppgitt'
-  const daysLeftLabel = t.eggs.common.daysLeft
 
   const [showExtrasModal, setShowExtrasModal] = useState(false)
   const [showModificationModal, setShowModificationModal] = useState(false)
@@ -142,16 +131,8 @@ export function PigOrderUnifiedCard({ order, canEdit, onPayRemainder, onPayDepos
     hasLaterChangeBalance && remainderDueNok > 0
       ? (lang === 'en' ? 'Pay changes' : 'Betal endringer')
       : copy.payRemainder
-  const remainderDueDate = new Date('2026-11-16')
-  const today = useMemo(() => toDateOnly(new Date()), [])
-  const dueDate = toDateOnly(remainderDueDate)
-  const daysToDue = daysBetween(dueDate, today)
-  const daysToDueLabel = Math.max(daysToDue, 0)
-  const formattedDueDate = remainderDueDate.toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
+  // The remainder is paid when the customer collects the box, not by a fixed date.
+  const formattedDueDate = lang === 'en' ? 'at pickup' : 'ved henting'
   const deliveredDate = order.marked_delivered_at ? new Date(order.marked_delivered_at) : null
   const timelineDeliveryText = deliveredDate
     ? deliveredDate.toLocaleDateString(locale, {
@@ -334,7 +315,7 @@ export function PigOrderUnifiedCard({ order, canEdit, onPayRemainder, onPayDepos
             hasLaterChangeBalance ? `${currency} ${remainderDueNok.toLocaleString(locale)}` : formattedDueDate
           }${
             hasLaterChangeBalance ? ` - ${copy.dueDate.toLowerCase()}: ${formattedDueDate}` : ''
-          }${daysToDue >= 0 ? ` - ${daysToDueLabel} ${daysLeftLabel}` : ''}`
+          }`
         : slaughterDone
         ? copy.timelineRemainderPaid
         : statusTimelineCopy.slaughterHint,

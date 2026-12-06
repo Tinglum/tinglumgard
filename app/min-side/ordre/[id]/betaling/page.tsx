@@ -52,12 +52,8 @@ export default function RemainderPaymentSummaryPage() {
   const locale = lang === 'en' ? 'en-US' : 'nb-NO';
   const copy = t.remainderPaymentPage;
   const currency = t.common.currency;
-  const remainderDueDate = new Date('2026-11-16');
-  const formattedDueDate = remainderDueDate.toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  // The remainder is paid when the customer collects the box, not by a fixed date.
+  const formattedDueDate = lang === 'en' ? 'at pickup' : 'ved henting';
 
   const [order, setOrder] = useState<OrderData | null>(null);
   const [loading, setLoading] = useState(true);
