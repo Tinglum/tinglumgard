@@ -451,7 +451,7 @@ export default function ShareHubPage() {
               <Download className="h-3.5 w-3.5" />
               Last ned ribbebilde til Instagram / Facebook
             </a>
-            <Link href={`/?ref=${encodeURIComponent(code)}#bokser`} className="text-xs font-semibold text-[#292b24] underline">
+            <Link href={`/?ref=${encodeURIComponent(code)}&preview=1#bokser`} className="text-xs font-semibold text-[#292b24] underline">
               Se hva vennene dine ser ↗
             </Link>
           </div>

@@ -18,11 +18,26 @@ export async function POST(request: NextRequest) {
     const normalizedCode = code.toUpperCase().trim();
     const isAmbassador = isPigAmbassadorCode(normalizedCode);
 
+    // Allow logged-in code owners clicking "Se hva vennene dine ser" from /del (?preview=1 on /)
+    // to preview the friend discount view. Checkout (/bestill) never uses preview mode.
+    let isOwnerPreview = false;
+    const referer = request.headers.get('referer');
+    if (referer) {
+      try {
+        const refUrl = new URL(referer);
+        if (refUrl.pathname === '/' && refUrl.searchParams.get('preview') === '1') {
+          isOwnerPreview = true;
+        }
+      } catch {
+        // ignore invalid referer
+      }
+    }
+
     // Call the validation function in the database
     const { data, error } = await supabaseAdmin.rpc('validate_referral_code', {
       p_code: normalizedCode,
-      p_phone: session?.phoneNumber || '',
-      p_email: session?.email || '',
+      p_phone: isOwnerPreview ? '' : session?.phoneNumber || '',
+      p_email: isOwnerPreview ? '' : session?.email || '',
     });
 
     if (error) throw error;
