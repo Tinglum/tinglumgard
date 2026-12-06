@@ -21,29 +21,30 @@ export function pigOfferPrice(price: number, friends = 0) {
 }
 
 export function pigShareUrl(code: string) {
-  return `${PIG_SITE}/?ref=${encodeURIComponent(code)}#bokser`;
+  return `https://${PIG_DISPLAY_HOST}/?ref=${encodeURIComponent(code)}#bokser`;
 }
 
 export function pigShareDisplayUrl(code: string) {
-  return `https://${PIG_DISPLAY_HOST}/?ref=${encodeURIComponent(code)}`;
+  return `https://${PIG_DISPLAY_HOST}/?ref=${encodeURIComponent(code)}#bokser`;
 }
 
 export function pigShareHubUrl(code: string, via?: 'whatsapp' | 'facebook' | 'sms' | 'instagram') {
-  const url = new URL(`${PIG_SITE}/del`);
+  const url = new URL(`https://${PIG_DISPLAY_HOST}/del`);
   url.searchParams.set('code', code);
   if (via) url.searchParams.set('via', via);
   return url.toString();
 }
 
 export function pigShareMessage(code: string, lang = 'no') {
+  const shareUrl = pigShareDisplayUrl(code);
   if (isPigAmbassadorCode(code)) {
     return lang === 'no'
-      ? `Tips til julemiddagen! Her får du 15 % rabatt på kjøttboks fra utegående ullgris (Mangalitsa) på Tinglum Gård. Levering i Trondheim 20. des og langs E6/Oslo 21. des. Se boksene her: ${pigShareDisplayUrl(code)}`
-      : `Christmas dinner tip! Here is a link for 15% off a free-range Mangalitsa pork box from Tinglum Farm. Delivery in Trondheim 20 Dec and E6/Oslo 21 Dec. See the boxes here: ${pigShareDisplayUrl(code)}`;
+      ? `Tips til julemiddagen! Her får du 15 % rabatt på kjøttboks fra utegående ullgris (Mangalitsa) på Tinglum Gård. Levering i Trondheim 20. des og langs E6/Oslo 21. des. Se boksene her: ${shareUrl}`
+      : `Christmas dinner tip! Here is a link for 15% off a free-range Mangalitsa pork box from Tinglum Farm. Delivery in Trondheim 20 Dec and E6/Oslo 21 Dec. See the boxes here: ${shareUrl}`;
   }
   return lang === 'no'
-    ? `Jeg har bestilt ullgris fra Tinglum Gård! Du får 15 % rabatt på din boks via lenken min. Når du bestiller og betaler forskuddet, får jeg også bonus på min boks. Se innhold, priser og hentevalg her: ${pigShareUrl(code)}`
-    : `I've ordered Mangalitsa pork from Tinglum Farm! You get 15% off your box through my link. When you order and pay the deposit, I also earn credit towards my box. See the contents, prices and collection options: ${pigShareUrl(code)}`;
+    ? `Jeg har bestilt ullgris fra Tinglum Gård! Du får 15 % rabatt på din boks via lenken min. Når du bestiller og betaler forskuddet, får jeg også bonus på min boks. Se innhold, priser og hentevalg her: ${shareUrl}`
+    : `I've ordered Mangalitsa pork from Tinglum Farm! You get 15% off your box through my link. When you order and pay the deposit, I also earn credit towards my box. See the contents, prices and collection options: ${shareUrl}`;
 }
 
 export function pigShareLinks(code: string, lang = 'no') {
