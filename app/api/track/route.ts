@@ -5,6 +5,7 @@ import { getSession } from '@/lib/auth/session';
 import { supabaseAdmin } from '@/lib/supabase/server';
 
 const ANONYMOUS_ALLOWED_EVENTS = new Set([
+  'site_visit',
   'pig_browse',
   'pig_campaign_visit',
   'pig_referral_visit',

@@ -6,6 +6,7 @@ import { LanguageProvider } from '@/contexts/LanguageContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { AppShell } from '@/components/AppShell';
+import { TrafficTracker } from '@/components/TrafficTracker';
 import { farmDisplay, farmBody } from '@/lib/design/fonts';
 
 export const metadata: Metadata = {
@@ -60,6 +61,7 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>
             <AuthProvider>
+              <TrafficTracker />
               <AppShell>{children}</AppShell>
             </AuthProvider>
           </LanguageProvider>
