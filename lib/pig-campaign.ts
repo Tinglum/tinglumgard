@@ -38,8 +38,8 @@ export function pigShareHubUrl(code: string, via?: 'whatsapp' | 'facebook' | 'sm
 export function pigShareMessage(code: string, lang = 'no') {
   if (isPigAmbassadorCode(code)) {
     return lang === 'no'
-      ? `Tips til julemiddagen! Jeg har handlet fra Tinglum Gård i år og fikk en lenke som gir deg 15 % rabatt på kjøttboks fra utegående ullgris (Mangalitsa). Levering i Trondheim 20. des og E6/Oslo 21. des. Se boksene her: ${pigShareDisplayUrl(code)}`
-      : `Christmas dinner tip! I've shopped from Tinglum Farm this year and got a link that gives you 15% off a free-range Mangalitsa pork box. Delivery in Trondheim 20 Dec and E6/Oslo 21 Dec. See the boxes here: ${pigShareDisplayUrl(code)}`;
+      ? `Tips til julemiddagen! Her får du 15 % rabatt på kjøttboks fra utegående ullgris (Mangalitsa) på Tinglum Gård. Levering i Trondheim 20. des og langs E6/Oslo 21. des. Se boksene her: ${pigShareDisplayUrl(code)}`
+      : `Christmas dinner tip! Here is a link for 15% off a free-range Mangalitsa pork box from Tinglum Farm. Delivery in Trondheim 20 Dec and E6/Oslo 21 Dec. See the boxes here: ${pigShareDisplayUrl(code)}`;
   }
   return lang === 'no'
     ? `Jeg har bestilt ullgris fra Tinglum Gård! Du får 15 % rabatt på din boks via lenken min. Når du bestiller og betaler forskuddet, får jeg også bonus på min boks. Se innhold, priser og hentevalg her: ${pigShareUrl(code)}`

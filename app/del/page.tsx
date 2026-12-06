@@ -43,15 +43,78 @@ function SmsIcon() {
   );
 }
 
+interface AmbassadorProgress {
+  paidFriends: number;
+  maxFriends: number;
+  rewardPerFriendNok: number;
+  rewardEarnedNok: number;
+  maxRewardNok: number;
+}
+
 export default function ShareHubPage() {
   const searchParams = useSearchParams();
-  const code = (searchParams.get('code') || '').trim().toUpperCase();
+  const urlCode = (searchParams.get('code') || '').trim().toUpperCase();
   const via = (searchParams.get('via') || '').trim().toLowerCase();
+  const [resolvedCode, setResolvedCode] = useState(urlCode);
+  const [ownerName, setOwnerName] = useState<string | null>(null);
+  const [progress, setProgress] = useState<AmbassadorProgress | null>(null);
+  const [authState, setAuthState] = useState<'idle' | 'loading' | 'unauthenticated' | 'ready' | 'error'>(
+    urlCode ? 'ready' : 'loading'
+  );
+  const [authError, setAuthError] = useState('');
   const [status, setStatus] = useState('');
   const [copied, setCopied] = useState(false);
 
+  const code = urlCode || resolvedCode;
   const links = code ? pigShareLinks(code, 'no') : null;
   const isAmbassador = isPigAmbassadorCode(code);
+
+  useEffect(() => {
+    if (urlCode) {
+      setResolvedCode(urlCode);
+      setAuthState('ready');
+      return;
+    }
+
+    let cancelled = false;
+    setAuthState('loading');
+    setAuthError('');
+
+    fetch('/api/referrals', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'ensure_ambassador' }),
+    })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.status === 401) {
+          setAuthState('unauthenticated');
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok || !data?.code) {
+          setAuthError(data?.error || 'Kunne ikke opprette vennekode akkurat nå.');
+          setAuthState('error');
+          return;
+        }
+        setResolvedCode(String(data.code).toUpperCase());
+        setOwnerName(data.ownerName || null);
+        if (data.ambassadorProgress) {
+          setProgress(data.ambassadorProgress);
+        }
+        setAuthState('ready');
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAuthError('Noe gikk galt. Prøv å laste siden på nytt.');
+          setAuthState('error');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [urlCode]);
 
   useEffect(() => {
     if (!code) return;
@@ -143,17 +206,85 @@ export default function ShareHubPage() {
   }
 
   if (!code || !links) {
+    if (authState === 'loading') {
+      return (
+        <main className="min-h-screen bg-[#faf6ed] px-5 py-16 text-[#292b24]">
+          <div className="mx-auto max-w-lg border border-[#d5cebf] bg-[#fffdf8] p-8">
+            <p className="text-xs font-bold tracking-widest uppercase text-[#b53e2d]">Tinglum Gård</p>
+            <h1 className="mt-2 text-2xl font-bold">Gjør klar din vennekode...</h1>
+            <p className="mt-3 text-sm text-[#66675a]">Et øyeblikk.</p>
+          </div>
+        </main>
+      );
+    }
+
     return (
-      <main className="min-h-screen bg-[#faf6ed] px-5 py-16 text-[#292b24]">
-        <div className="mx-auto max-w-lg border border-[#d5cebf] bg-white p-8">
-          <p className="text-xs font-bold tracking-widest uppercase text-[#b53e2d]">Tinglum Gård</p>
-          <h1 className="mt-2 text-2xl font-bold">Delingslenken mangler kode</h1>
-          <p className="mt-3 text-sm text-[#66675a]">
-            Åpne den personlige delingslenken fra e-posten din eller fra Min side.
+      <main className="min-h-screen bg-[#faf6ed] px-4 py-10 text-[#292b24]">
+        <div className="mx-auto max-w-xl border border-[#d5cebf] bg-[#fffdf8] p-6 sm:p-8">
+          <div className="flex items-center justify-between border-b border-[#d5cebf] pb-4">
+            <Link href="/" className="text-lg font-extrabold tracking-tight">
+              TINGLUM GÅRD<span className="text-[#b53e2d]">.</span>
+            </Link>
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#b53e2d]">
+              Vennekode · Gavekort
+            </span>
+          </div>
+
+          <h1 className="mt-6 text-2xl font-extrabold leading-tight sm:text-3xl">
+            Få opptil 1 000 kr i Visa-gavekort, uten å kjøpe boks selv.
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-[#4f5046]">
+            Logg inn med Vipps på 10 sekunder for å få din personlige vennekode. Vennene dine får{' '}
+            <strong>15 % rabatt</strong> på ullgris til jul, og du får{' '}
+            <strong>{PIG_AMBASSADOR_REWARD_NOK} kr for hver venn</strong> som bestiller og betaler
+            forskuddet (maks {PIG_AMBASSADOR_MAX_FRIENDS} venner = 1 000 kr).
           </p>
-          <Link href="/#bokser" className="mt-6 inline-block bg-[#b53e2d] px-5 py-3 text-sm font-semibold text-white">
-            Se boksene på Tinglum Gård ↗
-          </Link>
+
+          <div className="mt-6 grid grid-cols-4 border border-[#d5cebf] bg-[#faf6ed] text-center">
+            {[1, 2, 3, 4].map((count) => (
+              <div
+                key={count}
+                className={`px-2 py-3 ${count > 1 ? 'border-l border-[#d5cebf]' : ''} ${
+                  count === 4 ? 'bg-[#292b24] text-[#faf6ed]' : ''
+                }`}
+              >
+                <div className={`text-[11px] ${count === 4 ? 'text-[#dfaa8b]' : 'text-[#66675a]'}`}>
+                  {count} {count === 1 ? 'venn' : 'venner'}
+                </div>
+                <div className="mt-0.5 text-sm font-bold sm:text-base">
+                  {(count * PIG_AMBASSADOR_REWARD_NOK).toLocaleString('nb-NO')} kr
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {authError && (
+            <div role="alert" className="mt-4 border-l-4 border-[#b53e2d] bg-[#f6ece7] px-4 py-3 text-sm text-[#292b24]">
+              {authError}
+            </div>
+          )}
+
+          <div className="mt-6">
+            <a
+              href="/api/auth/vipps/login?returnTo=/del"
+              className="flex min-h-[54px] w-full items-center justify-center gap-2 bg-[#ff5b24] px-6 py-3.5 text-center text-base font-bold text-white transition hover:bg-[#e84f1b]"
+            >
+              <span>Logg inn med Vipps og få din vennekode</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+
+          <p className="mt-4 text-xs leading-relaxed text-[#66675a]">
+            Ingen egenbestilling kreves. Gjelder nye kunder som bestiller og betaler forskuddet via din
+            personlige lenke. Maks {PIG_AMBASSADOR_MAX_FRIENDS} venner (1 000 kr totalt). Utbetales som
+            Visa-gavekort før 1. januar 2027. Gjelder ikke egenbestilling.
+          </p>
+
+          <div className="mt-6 border-t border-[#d5cebf] pt-4 text-xs">
+            <Link href="/#bokser" className="font-semibold text-[#b53e2d] underline">
+              Vil du heller bestille kjøttboks selv? Se boksene her ↗
+            </Link>
+          </div>
         </div>
       </main>
     );
@@ -181,6 +312,39 @@ export default function ShareHubPage() {
             ? `Trykk på et ikon under for å dele ferdig utfylt melding med din personlige lenke. Du får ${PIG_AMBASSADOR_REWARD_NOK} kr per venn som bestiller og betaler forskuddet (maks ${PIG_AMBASSADOR_MAX_FRIENDS} venner = 1 000 kr).`
             : 'Trykk på et ikon under for å dele ferdig utfylt melding med din personlige lenke. Vennene får 15 % rabatt, og du får 10 % av din bokspris i bonus per venn.'}
         </p>
+
+        {progress && isAmbassador && (
+          <div className="mt-5 border border-[#d5cebf] bg-[#faf6ed] p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#66675a]">
+                {ownerName ? `Hei ${ownerName.split(' ')[0]} · ` : ''}Din status
+              </p>
+              <p className="text-sm font-bold text-[#292b24]">
+                {progress.paidFriends} av {progress.maxFriends} venner ·{' '}
+                <span className="text-[#b53e2d]">
+                  {progress.rewardEarnedNok.toLocaleString('nb-NO')} / {progress.maxRewardNok.toLocaleString('nb-NO')} kr
+                </span>
+              </p>
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-1.5" aria-label="Fremgang mot Visa-gavekort">
+              {[1, 2, 3, 4].map((slot) => {
+                const filled = slot <= progress.paidFriends;
+                return (
+                  <div
+                    key={slot}
+                    className={`py-1.5 text-center text-[11px] font-bold ${
+                      filled
+                        ? 'bg-[#292b24] text-[#faf6ed]'
+                        : 'border border-[#d5cebf] bg-white text-[#66675a]'
+                    }`}
+                  >
+                    {slot * progress.rewardPerFriendNok} kr
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {status && (
           <div role="status" className="mt-4 border-l-4 border-[#b53e2d] bg-[#f6ece7] px-4 py-3 text-sm font-medium text-[#292b24]">

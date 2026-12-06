@@ -3,7 +3,71 @@ import { getSession } from '@/lib/auth/session';
 import { supabaseAdmin } from '@/lib/supabase/server';
 import { randomBytes } from 'crypto';
 import { logError } from '@/lib/logger';
-import { qualifyingPigReferrals } from '@/lib/pig-campaign';
+import {
+  isPigAmbassadorCode,
+  PIG_AMBASSADOR_MAX_FRIENDS,
+  PIG_AMBASSADOR_PREFIX,
+  PIG_AMBASSADOR_REWARD_NOK,
+  qualifyingPigReferrals,
+} from '@/lib/pig-campaign';
+
+function normalizeNorwegianPhone(phone?: string | null): string {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return String(phone || '').trim();
+  return digits.replace(/^(?:0047|47)(?=\d{8}$)/, '');
+}
+
+function phoneLookupVariants(phone?: string | null): string[] {
+  const raw = String(phone || '').trim();
+  const normalized = normalizeNorwegianPhone(raw);
+  const set = new Set<string>();
+  if (raw) set.add(raw);
+  if (normalized) {
+    set.add(normalized);
+    if (/^\d{8}$/.test(normalized)) {
+      set.add(`+47${normalized}`);
+      set.add(`47${normalized}`);
+    }
+  }
+  return Array.from(set);
+}
+
+async function createAmbassadorCode(params: {
+  ownerPhone: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
+}) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const normalizedPhone = normalizeNorwegianPhone(params.ownerPhone);
+
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const bytes = randomBytes(4);
+    let suffix = '';
+    for (let i = 0; i < 4; i++) {
+      suffix += alphabet[bytes[i] % alphabet.length];
+    }
+    const candidate = `${PIG_AMBASSADOR_PREFIX}${suffix}`;
+
+    const { data, error } = await supabaseAdmin
+      .from('referral_codes')
+      .insert({
+        code: candidate,
+        owner_phone: normalizedPhone,
+        owner_name: params.ownerName || null,
+        owner_email: params.ownerEmail || null,
+        order_id: null,
+        max_uses: PIG_AMBASSADOR_MAX_FRIENDS,
+        is_active: true,
+      })
+      .select('id, code')
+      .single();
+
+    if (!error && data) return data;
+    if ((error as { code?: string })?.code !== '23505') throw error;
+  }
+
+  return null;
+}
 
 function buildReferralCodeBase(name?: string | null, phone?: string | null) {
   const cleanedName = (name || '')
@@ -204,6 +268,86 @@ export async function POST(request: NextRequest) {
 
   try {
     const { action, code, orderId } = await request.json();
+
+    // ACTION: Ensure any Vipps-logged-in user has a personal ambassador referral code (no prior order required)
+    if (action === 'ensure_ambassador') {
+      const rawPhone = (session.phoneNumber || '').trim();
+      const variants = phoneLookupVariants(rawPhone);
+      if (variants.length === 0) {
+        return NextResponse.json({ error: 'Telefonnummer mangler fra Vipps-innloggingen' }, { status: 400 });
+      }
+
+      const { data: existingCodes, error: existingCodeError } = await supabaseAdmin
+        .from('referral_codes')
+        .select('id, code, owner_phone, order_id, max_uses')
+        .in('owner_phone', variants)
+        .eq('is_active', true)
+        .order('created_at', { ascending: true });
+
+      if (existingCodeError) throw existingCodeError;
+
+      // Prefer an existing JUL26 ambassador code if present; otherwise reuse existing active code
+      let activeCode =
+        (existingCodes || []).find((c) => isPigAmbassadorCode(c.code)) ||
+        (existingCodes || [])[0] ||
+        null;
+      let created = false;
+
+      if (!activeCode) {
+        const inserted = await createAmbassadorCode({
+          ownerPhone: rawPhone,
+          ownerName: (session.name as string | null | undefined) || null,
+          ownerEmail: (session.email as string | null | undefined) || null,
+        });
+        if (!inserted) {
+          return NextResponse.json({ error: 'Kunne ikke opprette vennekode akkurat nå' }, { status: 500 });
+        }
+        activeCode = {
+          id: inserted.id,
+          code: inserted.code,
+          owner_phone: normalizeNorwegianPhone(rawPhone),
+          order_id: null,
+          max_uses: PIG_AMBASSADOR_MAX_FRIENDS,
+        };
+        created = true;
+      }
+
+      const { data: referrals, error: referralsError } = await supabaseAdmin
+        .from('referrals')
+        .select('*')
+        .in('referrer_phone', variants)
+        .order('created_at', { ascending: false });
+
+      if (referralsError) throw referralsError;
+
+      const orderIds = (referrals || []).map((r) => r.order_id).filter(Boolean);
+      const paidOrdersResult = orderIds.length
+        ? await supabaseAdmin.from('orders').select('id,status,payments(payment_type,status)').in('id', orderIds)
+        : { data: [], error: null };
+      if (paidOrdersResult.error) throw paidOrdersResult.error;
+
+      const qualifying = qualifyingPigReferrals(referrals || [], paidOrdersResult.data || []);
+      const isAmbassador = isPigAmbassadorCode(activeCode.code);
+      const maxFriends = isAmbassador ? PIG_AMBASSADOR_MAX_FRIENDS : 5;
+      const paidFriends = Math.min(maxFriends, qualifying.length);
+      const rewardEarnedNok = isAmbassador ? paidFriends * PIG_AMBASSADOR_REWARD_NOK : 0;
+      const maxRewardNok = isAmbassador ? PIG_AMBASSADOR_MAX_FRIENDS * PIG_AMBASSADOR_REWARD_NOK : 0;
+
+      return NextResponse.json({
+        success: true,
+        code: activeCode.code,
+        created,
+        isAmbassador,
+        ownerName: (session.name as string | null | undefined) || null,
+        ambassadorProgress: {
+          paidFriends,
+          maxFriends,
+          rewardPerFriendNok: PIG_AMBASSADOR_REWARD_NOK,
+          rewardEarnedNok,
+          maxRewardNok,
+        },
+      });
+    }
 
     // ACTION: Ensure user has an auto-generated referral code
     if (action === 'ensure_auto') {
