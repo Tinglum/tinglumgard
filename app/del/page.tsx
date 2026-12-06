@@ -211,7 +211,7 @@ export default function ShareHubPage() {
         <main className="min-h-screen bg-[#faf6ed] px-5 py-16 text-[#292b24]">
           <div className="mx-auto max-w-lg border border-[#d5cebf] bg-[#fffdf8] p-8">
             <p className="text-xs font-bold tracking-widest uppercase text-[#b53e2d]">Tinglum Gård</p>
-            <h1 className="mt-2 text-2xl font-bold">Gjør klar din vennekode...</h1>
+            <h1 className="mt-2 !font-sans !text-xl !font-bold !normal-case !leading-snug !tracking-tight text-[#292b24]">Gjør klar din vennekode...</h1>
             <p className="mt-3 text-sm text-[#66675a]">Et øyeblikk.</p>
           </div>
         </main>
@@ -230,61 +230,90 @@ export default function ShareHubPage() {
             </span>
           </div>
 
-          <h1 className="mt-6 text-2xl font-extrabold leading-tight sm:text-3xl">
-            Få opptil 1 000 kr i Visa-gavekort, uten å kjøpe boks selv.
+          <h1 className="mt-5 !font-sans !text-2xl !font-extrabold !normal-case !leading-snug !tracking-tight text-[#292b24] sm:!text-[28px]">
+            Del ullgris til jul, på to måter
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-[#4f5046]">
-            Logg inn med Vipps på 10 sekunder for å få din personlige vennekode. Vennene dine får{' '}
-            <strong>15 % rabatt</strong> på ullgris til jul, og du får{' '}
-            <strong>{PIG_AMBASSADOR_REWARD_NOK} kr for hver venn</strong> som bestiller og betaler
-            forskuddet (maks {PIG_AMBASSADOR_MAX_FRIENDS} venner = 1 000 kr).
+          <p className="mt-2 text-sm leading-relaxed text-[#4f5046]">
+            Vennene dine får <strong>15 % rabatt</strong> via din personlige lenke. Velg det som passer deg best:
           </p>
 
-          <div className="mt-6 grid grid-cols-4 border border-[#d5cebf] bg-[#faf6ed] text-center">
-            {[1, 2, 3, 4].map((count) => (
-              <div
-                key={count}
-                className={`px-2 py-3 ${count > 1 ? 'border-l border-[#d5cebf]' : ''} ${
-                  count === 4 ? 'bg-[#292b24] text-[#faf6ed]' : ''
-                }`}
-              >
-                <div className={`text-[11px] ${count === 4 ? 'text-[#dfaa8b]' : 'text-[#66675a]'}`}>
-                  {count} {count === 1 ? 'venn' : 'venner'}
+          {/* Option A: Share without buying (Visa gift card up to 1 000 kr) */}
+          <div className="mt-5 border-2 border-[#292b24] bg-[#faf6ed] p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#b53e2d]">
+              Alternativ 1 · Bare del (ingen egenbestilling)
+            </p>
+            <h2 className="mt-1 !font-sans !text-lg !font-extrabold !normal-case !leading-snug text-[#292b24]">
+              Få opptil 1&nbsp;000&nbsp;kr i Visa-gavekort
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#4f5046]">
+              Logg inn med Vipps på 10 sekunder for å få din personlige vennekode. Du får{' '}
+              <strong>{PIG_AMBASSADOR_REWARD_NOK}&nbsp;kr for hver venn</strong> som bestiller og betaler
+              forskuddet (maks {PIG_AMBASSADOR_MAX_FRIENDS} venner = 1&nbsp;000&nbsp;kr).
+            </p>
+
+            <div className="mt-4 grid grid-cols-4 border border-[#d5cebf] bg-white text-center">
+              {[1, 2, 3, 4].map((count) => (
+                <div
+                  key={count}
+                  className={`px-2 py-2.5 ${count > 1 ? 'border-l border-[#d5cebf]' : ''} ${
+                    count === 4 ? 'bg-[#292b24] text-[#faf6ed]' : ''
+                  }`}
+                >
+                  <div className={`text-[11px] ${count === 4 ? 'text-[#dfaa8b]' : 'text-[#66675a]'}`}>
+                    {count} {count === 1 ? 'venn' : 'venner'}
+                  </div>
+                  <div className="mt-0.5 whitespace-nowrap text-xs font-bold sm:text-sm">
+                    {(count * PIG_AMBASSADOR_REWARD_NOK).toLocaleString('nb-NO')}&nbsp;kr
+                  </div>
                 </div>
-                <div className="mt-0.5 text-sm font-bold sm:text-base">
-                  {(count * PIG_AMBASSADOR_REWARD_NOK).toLocaleString('nb-NO')} kr
-                </div>
+              ))}
+            </div>
+
+            {authError && (
+              <div role="alert" className="mt-4 border-l-4 border-[#b53e2d] bg-[#f6ece7] px-4 py-3 text-sm text-[#292b24]">
+                {authError}
               </div>
-            ))}
+            )}
+
+            <div className="mt-4">
+              <a
+                href="/api/auth/vipps/login?returnTo=/del"
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 bg-[#ff5b24] px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-[#e84f1b] sm:text-base"
+              >
+                <span>Logg inn med Vipps og få din vennekode</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
           </div>
 
-          {authError && (
-            <div role="alert" className="mt-4 border-l-4 border-[#b53e2d] bg-[#f6ece7] px-4 py-3 text-sm text-[#292b24]">
-              {authError}
+          {/* Option B: Order own box first (up to 65% discount) */}
+          <div className="mt-4 border border-[#d5cebf] bg-white p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#66675a]">
+              Alternativ 2 · Bestill boks selv først
+            </p>
+            <h2 className="mt-1 !font-sans !text-lg !font-extrabold !normal-case !leading-snug text-[#292b24]">
+              Spar opptil 65 % på din egen kjøttboks
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#4f5046]">
+              Bestill først med <strong>15 % rabatt</strong>, og del deretter din egen vennekode. Hver venn som
+              bestiller gir deg <strong>10 % av ordinær bokspris i bonus</strong> (opptil 5 venner = 0&nbsp;kr i
+              restbeløp på selve boksen ved henting).
+            </p>
+            <div className="mt-4">
+              <Link
+                href="/?rebate=Julegris26#bokser"
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 bg-[#b53e2d] px-5 py-2.5 text-center text-sm font-bold text-white transition hover:opacity-90"
+              >
+                <span>Bestill boks med 15 % rabatt først</span>
+                <span aria-hidden="true">→</span>
+              </Link>
             </div>
-          )}
-
-          <div className="mt-6">
-            <a
-              href="/api/auth/vipps/login?returnTo=/del"
-              className="flex min-h-[54px] w-full items-center justify-center gap-2 bg-[#ff5b24] px-6 py-3.5 text-center text-base font-bold text-white transition hover:bg-[#e84f1b]"
-            >
-              <span>Logg inn med Vipps og få din vennekode</span>
-              <span aria-hidden="true">→</span>
-            </a>
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-[#66675a]">
-            Ingen egenbestilling kreves. Gjelder nye kunder som bestiller og betaler forskuddet via din
-            personlige lenke. Maks {PIG_AMBASSADOR_MAX_FRIENDS} venner (1 000 kr totalt). Utbetales som
-            Visa-gavekort før 1. januar 2027. Gjelder ikke egenbestilling.
+            Gjelder nye kunder som bestiller og betaler forskuddet via din personlige lenke. Gavekort utbetales som
+            Visa-gavekort før 1. januar 2027 (maks {PIG_AMBASSADOR_MAX_FRIENDS} venner = 1&nbsp;000&nbsp;kr). Gjelder ikke egenbestilling.
           </p>
-
-          <div className="mt-6 border-t border-[#d5cebf] pt-4 text-xs">
-            <Link href="/#bokser" className="font-semibold text-[#b53e2d] underline">
-              Vil du heller bestille kjøttboks selv? Se boksene her ↗
-            </Link>
-          </div>
         </div>
       </main>
     );
@@ -302,10 +331,10 @@ export default function ShareHubPage() {
           </span>
         </div>
 
-        <h1 className="mt-6 text-2xl font-extrabold leading-tight sm:text-3xl">
+        <h1 className="mt-5 !font-sans !text-2xl !font-extrabold !normal-case !leading-snug !tracking-tight text-[#292b24] sm:!text-[28px]">
           {isAmbassador
-            ? `Gi venner 15 % rabatt – få ${PIG_AMBASSADOR_REWARD_NOK} kr per bestilling.`
-            : 'Gi venner 15 % rabatt – få bonus på din boks.'}
+            ? `Gi venner 15 % rabatt og få ${PIG_AMBASSADOR_REWARD_NOK}\u00A0kr per bestilling.`
+            : 'Gi venner 15 % rabatt og få bonus på din boks.'}
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#4f5046]">
           {isAmbassador
