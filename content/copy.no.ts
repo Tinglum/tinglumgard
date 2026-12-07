@@ -673,7 +673,7 @@
     },
     springSeasonNotice: {
       badge: "Vårsesong 2027 – Forhåndsbestilling",
-      title: "Vinterpause nå – åpent for bestilling fra 1. mars 2027",
+      title: "Forhåndsbestill rugeegg nå · levering fra 1. mars 2027",
       body: "Vi tar ikke imot eggbestillinger i vinter, men du kan allerede nå forhåndsbestille rugeegg med levering fra uke 9 (1. mars 2027).",
       frostTitle: "Frostfare tidlig på våren",
       frostBody: "Ved tidlig vårlevering er det risiko for kuldegrader og frost under transport eller før utsending. Vi kan måtte utsette sendingen ved sprengkulde, og forsendelse skjer med forbehold om værforhold.",
