@@ -83,8 +83,8 @@ const FEATURED_BOXES = [
     friendPrice: 3145,
     tagline: 'Ribba og alt til de gode julemiddagene.',
     cuts: ['Ribbe uten svor', 'Julepølse & medisterpølse', 'Medisterfarse', 'Knoke & kokkefett'],
-    image: '/recipes/julespesial-julemiddag.jpg',
-    alt: 'Julemiddag med saftig ullgrisribbe fra Tinglum Gård',
+    image: '/recipes/julespesial-box.jpg',
+    alt: 'Julespesial fra Tinglum Gård – illustrasjon av kassens innhold',
     icon: TreePine,
   },
   {
@@ -95,8 +95,8 @@ const FEATURED_BOXES = [
     friendPrice: 2635,
     tagline: 'Til hverdager, helger og en velfylt fryser.',
     cuts: ['Ribbe uten svor', 'Koteletter & nakkekoteletter', 'Bacon & rundstek', 'Kjøttdeig & medisterpølser'],
-    image: '/recipes/bog-langtid.jpg',
-    alt: 'Langtidsstekt ullgris fra Familieboks på Tinglum Gård',
+    image: '/recipes/familieboks-box.jpg',
+    alt: 'Familieboks fra Tinglum Gård – illustrasjon av kassens innhold',
     icon: Users,
   },
 ];
