@@ -8,6 +8,7 @@ import { createOrderAccessToken } from '@/lib/auth/order-access';
 import { VIPPS_PENDING_EMAIL } from '@/lib/constants';
 import { isPigAmbassadorCode, PIG_AMBASSADOR_REWARD_NOK, PIG_CAMPAIGN_CODE } from '@/lib/pig-campaign';
 import { validatePigCampaignOffer } from '@/lib/pig-campaign-server';
+import { isRemainderRebate } from '@/lib/rebate-codes';
 export const dynamic = 'force-dynamic';
 
 interface ExtraProduct {
@@ -313,6 +314,7 @@ export async function POST(request: NextRequest) {
 
     // Resolve rebate discount server-side — never trust client-supplied amount
     let rebateDiscountAmount = 0;
+    let remainderRebate = false;
     if(rebateCode===PIG_CAMPAIGN_CODE) {
       const offer=await validatePigCampaignOffer({depositAmount:baseDepositAmount,customerEmail,customerPhone});
       if(!offer.valid) return NextResponse.json({error:offer.error},{status:400});
@@ -321,13 +323,21 @@ export async function POST(request: NextRequest) {
       const now = new Date().toISOString();
       const { data: rebateRecord } = await supabaseAdmin
         .from('rebate_codes')
-        .select('id, is_active, discount_type, discount_value, max_uses, current_uses, valid_from, valid_until')
+        .select('id, is_active, discount_type, discount_value, max_uses, current_uses, valid_from, valid_until, applicable_to')
         .eq('code', rebateCode)
         .maybeSingle();
       const validFrom = rebateRecord?.valid_from ? rebateRecord.valid_from <= now : true;
       const validUntil = rebateRecord?.valid_until ? rebateRecord.valid_until >= now : true;
       const withinUses = rebateRecord?.max_uses == null || (rebateRecord.current_uses ?? 0) < rebateRecord.max_uses;
-      if (rebateRecord?.is_active && validFrom && validUntil && withinUses) {
+      const usable = Boolean(rebateRecord?.is_active && validFrom && validUntil && withinUses);
+      if (isRemainderRebate(rebateRecord?.applicable_to)) {
+        // Never fall through to a full-price order when a personal code can't be used.
+        if (!usable || !rebateRecord?.applicable_to.includes(mangalitsaPresetData.slug)) {
+          return NextResponse.json({ error: 'Rabattkoden kan ikke brukes på denne boksen' }, { status: 400 });
+        }
+        remainderRebate = true;
+      }
+      if (rebateRecord && usable) {
         if (rebateRecord.discount_type === 'percentage') {
           rebateDiscountAmount = Math.round(baseDepositAmount * (Number(rebateRecord.discount_value) / 100));
         } else {
@@ -340,7 +350,8 @@ export async function POST(request: NextRequest) {
     // Manual discounts (referral/rebate) take priority; auto-benefit only if no manual discount
     const totalDiscountAmount = manualDiscount || autoBenefitDiscount;
 
-    const depositAmount = Math.round(baseDepositAmount - totalDiscountAmount);
+    // A remainder rebate leaves the deposit untouched; the total still drops, so the remainder does too.
+    const depositAmount = Math.round(baseDepositAmount - (remainderRebate ? 0 : totalDiscountAmount));
 
     // Total amount includes everything MINUS the discount
     const totalAmount = Math.round((basePrice + deliveryFee + freshFee + extrasTotal) - totalDiscountAmount);

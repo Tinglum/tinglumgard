@@ -12,6 +12,7 @@ interface RebateCodeInputProps {
     code: string;
     discountAmount: number;
     description: string;
+    appliesToRemainder: boolean;
   }) => void;
   onCodeRemoved: () => void;
   depositAmount: number;
@@ -79,6 +80,7 @@ export function RebateCodeInput({
         code: code.toUpperCase().trim(),
         discountAmount: data.discount_amount,
         description: data.description,
+        appliesToRemainder: Boolean(data.applies_to_remainder),
       });
     } catch (err) {
       console.error('Error validating code:', err);

@@ -151,6 +151,7 @@ export default function CheckoutPage() {
     code: string;
     discountAmount: number;
     description: string;
+    appliesToRemainder?: boolean;
   } | null>(null);
   const [showDiscountCodes, setShowDiscountCodes] = useState(false);
   const [summaryOffset, setSummaryOffset] = useState(0);
@@ -1021,9 +1022,11 @@ export default function CheckoutPage() {
   const totalDiscount = referralDiscount || rebateDiscount; // Only one applies
   const presetDiscount = (price: number) => baseDepositTotal ? Math.round(Math.floor(price * .5) * totalDiscount / baseDepositTotal) : 0;
 
-  const depositTotal = baseDepositTotal - totalDiscount;
+  const remainderDiscount = !referralData && rebateData?.appliesToRemainder ? rebateDiscount : 0;
+  const depositDiscount = totalDiscount - remainderDiscount;
+  const depositTotal = baseDepositTotal - depositDiscount;
   // Remainder includes the other 50% of box price PLUS all extras
-  const remainderTotal = selectedPrice ? selectedPrice.remainder + addonTotal : 0;
+  const remainderTotal = selectedPrice ? selectedPrice.remainder + addonTotal - remainderDiscount : 0;
   const totalPrice = depositTotal + remainderTotal;
 
   useEffect(() => {
@@ -1042,7 +1045,7 @@ export default function CheckoutPage() {
         const result = await response.json();
         if (controller.signal.aborted) return;
         if (!response.ok || !result.valid) throw new Error(result.error || 'Rabatten kunne ikke aktiveres');
-        setRebateData({code,discountAmount:Number(result.discount_amount),description:String(result.description || 'Kunderabatt')});
+        setRebateData({code,discountAmount:Number(result.discount_amount),description:String(result.description || 'Kunderabatt'),appliesToRemainder:Boolean(result.applies_to_remainder)});
       } catch(error) { if (!controller.signal.aborted) console.error('Campaign discount validation failed',error); }
     }
     void applyOffer();
@@ -1312,7 +1315,7 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          <div className="farm-checkout-assurances"><span><Check size={14} />{totalDiscount ? (lang === 'no' ? 'Kunderabatt trukket fra forskuddet' : 'Customer discount deducted from deposit') : (lang === 'no' ? '50 % ved bestilling' : '50% when ordering')}</span><span>{lang === 'no' ? 'Resten før levering' : 'Balance before delivery'}</span><span>Vipps</span></div>
+          <div className="farm-checkout-assurances"><span><Check size={14} />{depositDiscount ? (lang === 'no' ? 'Kunderabatt trukket fra forskuddet' : 'Customer discount deducted from deposit') : (lang === 'no' ? '50 % ved bestilling' : '50% when ordering')}</span><span>{lang === 'no' ? 'Resten før levering' : 'Balance before delivery'}</span><span>Vipps</span></div>
           {mangalitsaPreset && <div className="farm-selection-receipt"><span><strong>{fixMojibake(lang === 'no' ? mangalitsaPreset.name_no : mangalitsaPreset.name_en)}</strong><small>{mangalitsaPreset.target_weight_kg} kg · {totalDiscount ? <><del>{mangalitsaPreset.price_nok.toLocaleString(locale)} kr</del> <strong style={{color: '#b53e2d'}}>{(mangalitsaPreset.price_nok - totalDiscount).toLocaleString(locale)} kr</strong></> : <>{mangalitsaPreset.price_nok.toLocaleString(locale)} kr</>}</small></span><button type="button" onClick={() => setStep(1)}>{t.common.edit}</button></div>}
         </div>
 
@@ -1415,9 +1418,9 @@ export default function CheckoutPage() {
                           {t.common.approx} {preset.target_weight_kg} kg
                         </div>
                         <div className="text-xs font-light text-neutral-600">
-                          {(Math.floor(preset.price_nok * 0.5) - (totalDiscount ? presetDiscount(preset.price_nok) : 0)).toLocaleString(locale)} {t.common.currency} {t.checkout.pricingSplit.now}
+                          {(Math.floor(preset.price_nok * 0.5) - (depositDiscount ? presetDiscount(preset.price_nok) : 0)).toLocaleString(locale)} {t.common.currency} {t.checkout.pricingSplit.now}
                           <span className="mx-1">+</span>
-                          {(preset.price_nok - Math.floor(preset.price_nok * 0.5)).toLocaleString(locale)} {t.common.currency} {t.checkout.pricingSplit.atDelivery}
+                          {(preset.price_nok - Math.floor(preset.price_nok * 0.5) - (remainderDiscount ? presetDiscount(preset.price_nok) : 0)).toLocaleString(locale)} {t.common.currency} {t.checkout.pricingSplit.atDelivery}
                           <span
                             className="ml-2 text-neutral-400 cursor-help"
                             title={t.checkout.pricingSplit.tooltip}
@@ -1790,8 +1793,8 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   <div className="flex justify-between text-sm">
-                    <span className="font-light text-neutral-600">{totalDiscount ? (lang === 'no' ? 'Forskudd nå (etter rabatt)' : 'Deposit due now (after discount)') : t.checkout.deposit50Percent}</span>
-                    <span className="font-light text-neutral-900 tabular-nums">{totalDiscount ? <><del className="text-neutral-400 mr-1.5">{baseDepositTotal.toLocaleString(locale)} {t.common.currency}</del><strong style={{color:'#b53e2d'}}>{depositTotal.toLocaleString(locale)} {t.common.currency}</strong></> : <>{baseDepositTotal.toLocaleString(locale)} {t.common.currency}</>}</span>
+                    <span className="font-light text-neutral-600">{depositDiscount ? (lang === 'no' ? 'Forskudd nå (etter rabatt)' : 'Deposit due now (after discount)') : t.checkout.deposit50Percent}</span>
+                    <span className="font-light text-neutral-900 tabular-nums">{depositDiscount ? <><del className="text-neutral-400 mr-1.5">{baseDepositTotal.toLocaleString(locale)} {t.common.currency}</del><strong style={{color:'#b53e2d'}}>{depositTotal.toLocaleString(locale)} {t.common.currency}</strong></> : <>{baseDepositTotal.toLocaleString(locale)} {t.common.currency}</>}</span>
                   </div>
                   <div className="flex justify-between text-sm pb-4 border-b border-neutral-200">
                     <span className="font-light text-neutral-600">
@@ -1881,6 +1884,7 @@ export default function CheckoutPage() {
                                   code: data.code,
                                   discountAmount: data.discountAmount,
                                   description: data.description,
+                                  appliesToRemainder: data.appliesToRemainder,
                                 });
                                 setReferralData(null);
                               }}

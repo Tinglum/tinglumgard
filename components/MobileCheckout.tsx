@@ -866,9 +866,9 @@ export function MobileCheckout(props: MobileCheckoutProps) {
                   <span className="tabular-nums">{totalPrice.toLocaleString(locale)} {t.common.currency}</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-[#5E5A50]">
-                  <span>{(referralDiscount || rebateDiscount) ? (lang === 'no' ? 'Forskudd nå (etter rabatt)' : 'Deposit due now (after discount)') : t.checkout.deposit50Percent}</span>
+                  <span>{depositTotal < baseDepositTotal ? (lang === 'no' ? 'Forskudd nå (etter rabatt)' : 'Deposit due now (after discount)') : t.checkout.deposit50Percent}</span>
                   <span className="tabular-nums">
-                    {(referralDiscount || rebateDiscount) ? <><del className="text-neutral-400 mr-1">{baseDepositTotal.toLocaleString(locale)} {t.common.currency}</del><strong className="text-[#b53e2d]">{depositTotal.toLocaleString(locale)} {t.common.currency}</strong></> : <>{depositTotal.toLocaleString(locale)} {t.common.currency}</>}
+                    {depositTotal < baseDepositTotal ? <><del className="text-neutral-400 mr-1">{baseDepositTotal.toLocaleString(locale)} {t.common.currency}</del><strong className="text-[#b53e2d]">{depositTotal.toLocaleString(locale)} {t.common.currency}</strong></> : <>{depositTotal.toLocaleString(locale)} {t.common.currency}</>}
                   </span>
                 </div>
                 <div className="mt-1 flex items-center justify-between text-xs text-[#5E5A50]">
@@ -938,6 +938,7 @@ export function MobileCheckout(props: MobileCheckoutProps) {
                         code: data.code,
                         discountAmount: data.discountAmount,
                         description: data.description,
+                        appliesToRemainder: data.appliesToRemainder,
                       });
                       setReferralData(null);
                     }}

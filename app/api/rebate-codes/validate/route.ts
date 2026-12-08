@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/server';
 import { logError } from '@/lib/logger';
 import { PIG_CAMPAIGN_CODE } from '@/lib/pig-campaign';
 import { validatePigCampaignOffer } from '@/lib/pig-campaign-server';
+import { isRemainderRebate } from '@/lib/rebate-codes';
 
 // POST /api/rebate-codes/validate - Validate a rebate code (no auth required)
 export async function POST(request: NextRequest) {
@@ -47,7 +48,16 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    return NextResponse.json(data);
+    if (!data?.valid) return NextResponse.json(data);
+
+    const { data: record, error: recordError } = await supabaseAdmin
+      .from('rebate_codes')
+      .select('applicable_to')
+      .eq('code', legacyArgs.p_code)
+      .single();
+    if (recordError) throw recordError;
+
+    return NextResponse.json({ ...data, applies_to_remainder: isRemainderRebate(record.applicable_to) });
   } catch (error) {
     logError('rebate-codes-validate', error);
     return NextResponse.json(
