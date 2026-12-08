@@ -951,41 +951,41 @@ export default function ShareHubPage() {
               </p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <a
-                  href="/recipes/norsk-ribbe-uten-svor.png"
-                  download="tinglum-gard-ullgris-ribbe.png"
+                  href="/recipes/premium-cuts-box.jpg"
+                  download="tinglum-gard-premium-cuts-boks.jpg"
                   className="group overflow-hidden border border-[#d5cebf] bg-[#faf6ed] transition hover:border-[#292b24]"
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden">
                     <Image
-                      src="/recipes/norsk-ribbe-uten-svor.png"
-                      alt="Langstekt ullgrisribbe"
+                      src="/recipes/premium-cuts-box.jpg"
+                      alt="Premium Cuts kjøttboks fra Tinglum Gård"
                       fill
                       sizes="200px"
                       className="object-cover transition duration-300 group-hover:scale-105"
                     />
                   </div>
                   <div className="flex items-center justify-between gap-1 px-2.5 py-2 text-[11px] font-bold text-[#292b24]">
-                    <span>Ribbe</span>
+                    <span>Premium Cuts</span>
                     <Download className="h-3.5 w-3.5 text-[#b53e2d]" />
                   </div>
                 </a>
 
                 <a
-                  href="/recipes/julespesial-julemiddag.jpg"
-                  download="tinglum-gard-julespesial.jpg"
+                  href="/recipes/julespesial-box.jpg"
+                  download="tinglum-gard-julespesial-boks.jpg"
                   className="group overflow-hidden border border-[#d5cebf] bg-[#faf6ed] transition hover:border-[#292b24]"
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden">
                     <Image
-                      src="/recipes/julespesial-julemiddag.jpg"
-                      alt="Julespesial ullgris"
+                      src="/recipes/julespesial-box.jpg"
+                      alt="Julespesial kjøttboks fra Tinglum Gård"
                       fill
                       sizes="200px"
                       className="object-cover transition duration-300 group-hover:scale-105"
                     />
                   </div>
                   <div className="flex items-center justify-between gap-1 px-2.5 py-2 text-[11px] font-bold text-[#292b24]">
-                    <span>Julemiddag</span>
+                    <span>Julespesial</span>
                     <Download className="h-3.5 w-3.5 text-[#b53e2d]" />
                   </div>
                 </a>
