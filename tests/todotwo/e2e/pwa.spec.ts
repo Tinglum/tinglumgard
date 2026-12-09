@@ -156,7 +156,7 @@ test.describe('offline', () => {
     // is the worker's behaviour when the network is gone and a copy exists.
     const cachedAt = '2026-01-02T03:04:05.000Z'
     await page.evaluate(async (stamp) => {
-      const cache = await caches.open('todotwo-pages-v1')
+      const cache = await caches.open('todotwo-pages-v2')
       await cache.put(
         new Request('/todotwo'),
         new Response('<html><head><title>Today</title></head><body><h1>Feed the pigs</h1></body></html>', {

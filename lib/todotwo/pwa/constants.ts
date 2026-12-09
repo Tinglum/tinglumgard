@@ -9,7 +9,7 @@
  */
 
 /** Bump when the cached shape changes; old caches are deleted on activate. */
-export const TODOTWO_CACHE_VERSION = 'v1' as const
+export const TODOTWO_CACHE_VERSION = 'v2' as const
 
 export const TODOTWO_ASSET_CACHE = `todotwo-assets-${TODOTWO_CACHE_VERSION}` as const
 export const TODOTWO_PAGE_CACHE = `todotwo-pages-${TODOTWO_CACHE_VERSION}` as const

@@ -6,7 +6,7 @@
   "scope": "/todotwo",
   "start_url": "/todotwo",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#f7f7f4",
   "theme_color": "#2f5d45",
   "lang": "en",

@@ -23,7 +23,7 @@
  * read or written for a push — and just as hand-written for the same reason.
  */
 
-const CACHE_VERSION = 'v1'
+const CACHE_VERSION = 'v2'
 const ASSET_CACHE = 'todotwo-assets-' + CACHE_VERSION
 const PAGE_CACHE = 'todotwo-pages-' + CACHE_VERSION
 const KEEP = [ASSET_CACHE, PAGE_CACHE]
