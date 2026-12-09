@@ -6,6 +6,7 @@ import {
   daysOffPair,
   isWeeklyDaysOffPair,
   rotaParticipants,
+  roundOrder,
   type RotaParticipant,
 } from '@/lib/todotwo/domain/days-off'
 import { addFarmDays } from '@/lib/todotwo/time'
@@ -24,14 +25,20 @@ describe('headcount days off', () => {
   it('six people: exactly one off every day, each in consecutive pairs', () => {
     const schedule = dayOffSchedule(crew(6), ROTATION_ANCHOR, 14)
     expect(schedule.every((day) => day.off !== null && day.available === 6)).toBe(true)
-    expect(offIds(crew(6))).toEqual(['a', 'a', 'b', 'b', 'c', 'c', 'd', 'd', 'e', 'e', 'f', 'f', 'a', 'a'])
+    // Round 0 (12 days): everybody exactly once, in that round's shuffled order.
+    const ids = offIds(crew(6))
+    const round0 = roundOrder(crew(6), 0).map((p) => p.id)
+    expect(ids.slice(0, 12)).toEqual(round0.flatMap((id) => [id, id]))
+    expect(new Set(ids.slice(0, 12)).size).toBe(6)
     for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) {
       for (const period of breaksFor(schedule, id)) expect(addFarmDays(period.from, 1)).toBe(period.to)
     }
   })
 
   it('five people: still one off every day', () => {
-    expect(offIds(crew(5))).toEqual(['a', 'a', 'b', 'b', 'c', 'c', 'd', 'd', 'e', 'e', 'a', 'a', 'b', 'b'])
+    const ids = offIds(crew(5))
+    expect(ids.every((id) => id !== null)).toBe(true)
+    expect(new Set(ids.slice(0, 10)).size).toBe(5)
   })
 
   it('four people: nobody off', () => {
@@ -42,15 +49,27 @@ describe('headcount days off', () => {
     // Anchor+0/+1 is A's block. A is on holiday: six on the books, five can
     // work, so one of the five is off. C is preferred over B because B owns
     // the following block and would otherwise receive four days in a row.
-    const away = { a: [ROTATION_ANCHOR, addFarmDays(ROTATION_ANCHOR, 1)] }
-    expect(offIds(crew(6, away), ROTATION_ANCHOR, 4)).toEqual(['c', 'c', 'b', 'b'])
+    const order = roundOrder(crew(6), 0).map((p) => p.id)
+    const [owner, next] = order
+    const away = { [owner]: [ROTATION_ANCHOR, addFarmDays(ROTATION_ANCHOR, 1)] }
+    const ids = offIds(crew(6, away), ROTATION_ANCHOR, 4)
+    expect(ids[0]).toBe(ids[1])
+    expect(ids[0]).not.toBe(owner)
+    expect(ids[0]).not.toBe(next)
+    expect(ids.slice(2)).toEqual([next, next])
     // With five on the books the holiday drops the farm to four: nobody off.
-    expect(offIds(crew(5, away), ROTATION_ANCHOR, 4)).toEqual([null, null, 'b', 'b'])
+    const order5 = roundOrder(crew(5), 0).map((p) => p.id)
+    const away5 = { [order5[0]]: [ROTATION_ANCHOR, addFarmDays(ROTATION_ANCHOR, 1)] }
+    expect(offIds(crew(5, away5), ROTATION_ANCHOR, 4)).toEqual([null, null, order5[1], order5[1]])
   })
 
   it('time off landing mid-block only moves that one day', () => {
-    const away = { b: [addFarmDays(ROTATION_ANCHOR, 3)] }
-    expect(offIds(crew(6, away), ROTATION_ANCHOR, 4)).toEqual(['a', 'a', 'b', 'd'])
+    const [first, second] = roundOrder(crew(6), 0).map((p) => p.id)
+    const away = { [second]: [addFarmDays(ROTATION_ANCHOR, 3)] }
+    const ids = offIds(crew(6, away), ROTATION_ANCHOR, 4)
+    expect(ids.slice(0, 3)).toEqual([first, first, second])
+    expect(ids[3]).not.toBe(second)
+    expect(ids[3]).not.toBeNull()
   })
 
   it('is a function of the date: later windows agree with earlier ones', () => {
@@ -59,7 +78,9 @@ describe('headcount days off', () => {
     expect(twice[0]).toEqual(twice[1])
     expect(offIds(crew(6), addFarmDays(from, 3), 11)).toEqual(offIds(crew(6), from).slice(3))
     // Dates before the anchor rotate too, rather than breaking.
-    expect(offIds(crew(6), addFarmDays(ROTATION_ANCHOR, -2), 2)).toEqual(['f', 'f'])
+    const before = offIds(crew(6), addFarmDays(ROTATION_ANCHOR, -2), 2)
+    expect(before[0]).not.toBeNull()
+    expect(before[0]).toBe(before[1])
   })
 
   it('does not depend on input order', () => {
@@ -201,5 +222,31 @@ describe('leave dates', () => {
     expect(schedule.map((d) => d.available)).toEqual([5, 5, 4, 4])
     expect(schedule[2].off).toBeNull()
     expect(schedule[3].off).toBeNull()
+  })
+})
+
+describe('rounds are shuffled', () => {
+  it('gives everybody exactly one break per round, in a different order across rounds', () => {
+    const people = crew(6)
+    const orders = Array.from({ length: 8 }, (_, round) => roundOrder(people, round).map((p) => p.id).join(''))
+    for (const order of orders) expect(new Set(order).size).toBe(6)
+    expect(new Set(orders).size).toBeGreaterThan(4)
+  })
+
+  it('never puts the same person at the end of one round and the start of the next', () => {
+    for (let round = 1; round < 200; round += 1) {
+      const previous = roundOrder(crew(6), round - 1)
+      expect(roundOrder(crew(6), round)[0].id).not.toBe(previous[previous.length - 1].id)
+    }
+  })
+
+  it('stays fair over 12 weeks: everybody gets the same number of days off', () => {
+    const ids = offIds(crew(6), ROTATION_ANCHOR, 84)
+    const counts = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ids.filter((x) => x === id).length)
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(0)
+    // Nobody gets four days in a row.
+    for (let i = 3; i < ids.length; i += 1) {
+      expect(ids[i] === ids[i - 1] && ids[i] === ids[i - 2] && ids[i] === ids[i - 3]).toBe(false)
+    }
   })
 })

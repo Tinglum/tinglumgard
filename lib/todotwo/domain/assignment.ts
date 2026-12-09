@@ -205,6 +205,35 @@ export interface HeldWork {
   groupLabel: string | null
 }
 
+/**
+ * A stable pseudo-random number in [0, 1) for a string. Seeded by date, job
+ * and person, so the same day always plans the same way (nightly reruns do not
+ * reshuffle published work) while different days get different nudges. This
+ * is what stops an otherwise fair rotation settling into a fixed weekly cycle.
+ */
+export function seededUnit(key: string): number {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  hash ^= hash >>> 15
+  hash = Math.imul(hash, 0x2c1b3c6d)
+  hash ^= hash >>> 12
+  return (hash >>> 0) / 4294967296
+}
+
+/** Score for one place in a job's turn order. */
+const ROTATION_STEP = 1000
+/** How much the date-seeded nudge can move a score. All nudges together stay far below one turn. */
+const JITTER = 6
+/** Same job on the same weekday as last week. */
+const SAME_WEEKDAY_PENALTY = 12
+/** Animal rounds and Liam count as outdoor work; meals, kitchen and the rest as indoor. */
+const OUTDOOR_WORDS = ['goat', 'pig', 'rabbit', 'chicken', 'duck', 'liam']
+/** Indoor jobs two days running, or outdoor jobs two days running. */
+const SAME_KIND_PENALTY = 8
+
 export function buildAssignmentPlan(
   tasks: AssignableTask[],
   people: AssignablePerson[],
@@ -436,9 +465,14 @@ export function buildAssignmentPlan(
         .map((person) => {
           const rank = recent.indexOf(person.id)
           // Longest since their last turn scores highest; never done it, highest of all.
-          let score = rank === -1 ? 100 : Math.min(rank, 50)
-          if (rank === 0 && heldOn(person.id, yesterday, group)) score -= 1000
-          if (heldOn(person.id, tomorrow, group)) score -= 1000
+          // Each place in the turn order is worth ROTATION_STEP, so fairness
+          // always outweighs the variety nudges below; they only decide close calls.
+          let score = (rank === -1 ? 60 : Math.min(rank, 50)) * ROTATION_STEP
+          if (rank === 0 && heldOn(person.id, yesterday, group)) score -= 100 * ROTATION_STEP
+          if (heldOn(person.id, tomorrow, group)) score -= 100 * ROTATION_STEP
+          if (heldOn(person.id, addFarmDays(date, -7), group)) score -= SAME_WEEKDAY_PENALTY
+          if (kindsOn.get(`${person.id}:${yesterday}`)?.has(kindOf(group))) score -= SAME_KIND_PENALTY
+          score += seededUnit(`${date}|${unitKey}|${person.id}`) * JITTER
           return { id: person.id, score }
         })
         .sort((a, b) => b.score - a.score)
@@ -491,7 +525,7 @@ export function buildAssignmentPlan(
           // A second whole round (morning and evening) weighs far more than a
           // second single task like the kitchen.
           const stacked = (extra.get(candidate.id) ?? 0) - 1
-          const weight = group.length > 1 ? 30 : 10
+          const weight = (group.length > 1 ? 30 : 10) * ROTATION_STEP
           search(i + 1, score + candidate.score - stacked * weight)
           extra.set(candidate.id, (extra.get(candidate.id) ?? 0) - 1)
           picks.pop()
@@ -519,6 +553,28 @@ export function buildAssignmentPlan(
     )
   }
   const placedOn = new Map<string, boolean>()
+
+  /**
+   * Indoor (meals, kitchen) or outdoor (animal rounds, Liam), by OUTDOOR_WORDS
+   * or by being bundled work. Used to alternate
+   * people between the two so the same few are not always cooking.
+   */
+  function kindOf(group: { title: string; groupLabel: string | null }[]): 'outdoor' | 'indoor' {
+    return group.some(
+      (task) =>
+        OUTDOOR_WORDS.some((word) => taskMatchesLabel(task, word)) ||
+        bundles.some((bundle) => bundle.labels.some((label) => taskMatchesLabel(task, label)))
+    )
+      ? 'outdoor'
+      : 'indoor'
+  }
+  const kindsOn = new Map<string, Set<string>>()
+  for (const item of held) {
+    const key = `${item.personId}:${item.date}`
+    const set = kindsOn.get(key) ?? new Set<string>()
+    set.add(kindOf([item]))
+    kindsOn.set(key, set)
+  }
 
   for (const [unitKey, group] of Array.from(units)) {
     const date = group[0].date
@@ -693,6 +749,18 @@ export function buildAssignmentPlan(
       const aRank = aSince === -1 ? Number.POSITIVE_INFINITY : aSince
       const bRank = bSince === -1 ? Number.POSITIVE_INFINITY : bSince
       if (aRank !== bRank) return bRank - aRank
+      // Prefer someone who did a different kind of work yesterday.
+      const kind = kindOf(group)
+      const yesterdayKey = addFarmDays(date, -1)
+      const kindDiff =
+        Number(kindsOn.get(`${a.id}:${yesterdayKey}`)?.has(kind) ?? false) -
+        Number(kindsOn.get(`${b.id}:${yesterdayKey}`)?.has(kind) ?? false)
+      if (kindDiff !== 0) return kindDiff
+      // Equal on everything that matters: let the date decide, so the same
+      // person does not win every tie forever.
+      const jitterDiff =
+        seededUnit(`${date}|${rotationKey}|${b.id}`) - seededUnit(`${date}|${rotationKey}|${a.id}`)
+      if (jitterDiff !== 0) return jitterDiff
       return a.name.localeCompare(b.name)
     })[0]
 
@@ -702,6 +770,10 @@ export function buildAssignmentPlan(
     // rotates the same way a week planned a day at a time does.
     history[rotationKey] = [chosen.id, ...recent.filter((id) => id !== chosen.id)]
     placedOn.set(`${chosen.id}:${date}:${rotationKey}`, true)
+    const kindKey = `${chosen.id}:${date}`
+    const kinds = kindsOn.get(kindKey) ?? new Set<string>()
+    kinds.add(kindOf(group))
+    kindsOn.set(kindKey, kinds)
 
     if (isTeamBundle) {
       for (const partner of teammatesToday) {

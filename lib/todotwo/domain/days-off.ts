@@ -1,5 +1,6 @@
 import type { Weekday } from '@/lib/todotwo/domain/recurrence'
 import { addFarmDays, farmDaysBetween, type FarmDate } from '@/lib/todotwo/time'
+import { seededUnit } from '@/lib/todotwo/domain/assignment'
 import {
   stayConstraints,
   timeOffConstraints,
@@ -169,6 +170,29 @@ export interface DayOffEntry {
   off: { id: string; name: string } | null
 }
 
+/**
+ * The order people take their breaks in during round `round`. Everyone gets
+ * exactly one block per round, as before, but the order is shuffled afresh
+ * each round (seeded by the round number, so it is the same on every run), so
+ * nobody's break always follows the same person's. If the shuffle would put
+ * last round's final person first again, the first two swap: that would be
+ * two blocks back to back, four days off in a row.
+ */
+export function roundOrder<T extends { id: string }>(people: T[], round: number): T[] {
+  const sorted = [...people].sort((a, b) => a.id.localeCompare(b.id))
+  const shuffle = (r: number) =>
+    [...sorted]
+      .map((person) => ({ person, key: seededUnit(`dayoff-round|${r}|${person.id}`) }))
+      .sort((a, b) => a.key - b.key || a.person.id.localeCompare(b.person.id))
+      .map((entry) => entry.person)
+  const order = shuffle(round)
+  if (order.length > 2) {
+    const previous = shuffle(round - 1)
+    if (previous[previous.length - 1].id === order[0].id) [order[0], order[1]] = [order[1], order[0]]
+  }
+  return order
+}
+
 function mod(n: number, m: number): number {
   return ((n % m) + m) % m
 }
@@ -176,9 +200,9 @@ function mod(n: number, m: number): number {
 /**
  * Who is off on each of the `days` dates starting at `from`.
  *
- * Participants are ordered by id — stable, and unaffected by renames. Dates
- * are cut into two-day blocks counted from ROTATION_ANCHOR; block k belongs to
- * participant k mod N. With N people everybody gets two consecutive days
+ * Dates are cut into two-day blocks counted from ROTATION_ANCHOR and grouped
+ * into rounds of N blocks. Each round everybody owns exactly one block, in an
+ * order shuffled per round (roundOrder). With N people everybody gets two consecutive days
  * every 2N days, and the whole thing is a function of the date alone, so it
  * never reshuffles between nightly runs.
  *
@@ -196,18 +220,19 @@ function mod(n: number, m: number): number {
  * not remembered anywhere; see the report for the trade-off.
  */
 export function dayOffSchedule(participants: RotaParticipant[], from: FarmDate, days = 14): DayOffEntry[] {
-  const order = [...participants].sort((a, b) => a.id.localeCompare(b.id))
-  const unavailable = new Map(order.map((person) => [person.id, new Set(person.unavailableDates)]))
+  const sorted = [...participants].sort((a, b) => a.id.localeCompare(b.id))
+  const unavailable = new Map(sorted.map((person) => [person.id, new Set(person.unavailableDates)]))
   const isAvailable = (person: RotaParticipant, date: FarmDate) => !unavailable.get(person.id)!.has(date)
   const out: DayOffEntry[] = []
 
   for (let offset = 0; offset < days; offset += 1) {
     const date = addFarmDays(from, offset)
-    const available = order.filter((person) => isAvailable(person, date)).length
+    const available = sorted.filter((person) => isAvailable(person, date)).length
 
     let off: DayOffEntry['off'] = null
     if (available > MINIMUM_CREW) {
       const block = Math.floor(farmDaysBetween(ROTATION_ANCHOR, date) / BLOCK_DAYS)
+      const order = roundOrder(sorted, Math.floor(block / sorted.length))
       const ownerIndex = mod(block, order.length)
       // If the owner is away, avoid their immediate neighbours first. The
       // next neighbour owns the following two-day block and the previous one
