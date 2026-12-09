@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Bell, FileStack, KeyRound, LockKeyhole } from 'lucide-react'
 
+import { HouseModeToggle } from '@/components/todotwo/house/house-mode'
 import { requireTodoTwoUser } from '@/lib/todotwo/auth'
 import { TODOTWO_BASE, todoTwoRoutes } from '@/lib/todotwo/routes'
 
@@ -82,6 +83,8 @@ export default async function TodoTwoSettingsPage() {
           )
         })}
       </ul>
+
+      <HouseModeToggle />
     </div>
   )
 }

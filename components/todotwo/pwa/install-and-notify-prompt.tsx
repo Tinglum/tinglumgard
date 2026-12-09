@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { usePathname } from 'next/navigation'
+import { TODOTWO_BASE } from '@/lib/todotwo/routes'
 import { Bell, Download, Settings, X } from 'lucide-react'
 
 import { Button } from '@/components/todotwo/ui/button'
@@ -201,7 +202,8 @@ export function InstallAndNotifyPrompt({ vapidPublicKey }: { vapidPublicKey: str
   }
 
   // Belt and braces: even if something else opened it, it never covers sign-in.
-  if (!open || onAuthScreen) return null
+  // The kitchen house screen is a shared wall display, never a personal install.
+  if (!open || onAuthScreen || pathname?.startsWith(`${TODOTWO_BASE}/house`)) return null
 
   return (
     <div

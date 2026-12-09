@@ -1,6 +1,7 @@
 import * as React from 'react'
 
 import { AppBadge } from '@/components/todotwo/pwa/app-badge'
+import { HouseModeGuard } from '@/components/todotwo/house/house-mode'
 import { ConnectionBanner } from '@/components/todotwo/pwa/connection-banner'
 import { TodoTwoShell } from '@/components/todotwo/shell/app-shell'
 import { OverdueCheck } from '@/components/todotwo/tasks/overdue-check'
@@ -42,6 +43,7 @@ export default async function TodoTwoAppLayout({ children }: { children: React.R
     <>
       <ConnectionBanner />
       <AppBadge />
+      <HouseModeGuard />
       <React.Suspense fallback={null}>
         <EveningPrompts personId={principal.person.id} />
       </React.Suspense>

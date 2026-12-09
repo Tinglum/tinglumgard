@@ -139,3 +139,70 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   House screen (kitchen wall tablet). Own palette so it can dim at night
+   independently of the device's colour scheme.
+   --------------------------------------------------------------------------- */
+.house-screen {
+  --h-bg: #f3f1ea;
+  --h-card: #ffffff;
+  --h-ink: #171b16;
+  --h-ink-2: #4b5249;
+  --h-ink-3: #7a8277;
+  --h-rule: rgba(23, 27, 22, 0.09);
+  --h-rule-strong: rgba(23, 27, 22, 0.22);
+  --h-accent: #2f6b4f;
+  --h-soft: #f0efe8;
+  --h-soft-hover: #e6e4da;
+  --h-done-bg: #eef5f0;
+  --h-track: #e6e4da;
+  --h-warn: #7a4a06;
+  --h-warn-soft: #fdf0d2;
+  --h-danger: #932b20;
+  --h-danger-soft: #fbe4e0;
+  background: var(--h-bg);
+  color: var(--h-ink);
+  font-size: 16px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.house-screen input { -webkit-user-select: text; user-select: text; }
+.house-screen.house-night {
+  --h-bg: #0d100d;
+  --h-card: #161a15;
+  --h-ink: #d9ddd4;
+  --h-ink-2: #a3aa9f;
+  --h-ink-3: #727a6f;
+  --h-rule: rgba(238, 240, 234, 0.08);
+  --h-rule-strong: rgba(238, 240, 234, 0.22);
+  --h-accent: #4f9a73;
+  --h-soft: #1e231d;
+  --h-soft-hover: #272d25;
+  --h-done-bg: #17251c;
+  --h-track: #262b24;
+  --h-warn: #f1c46b;
+  --h-warn-soft: #2e2410;
+  --h-danger: #f19a8d;
+  --h-danger-soft: #331815;
+}
+.house-card {
+  background: var(--h-card);
+  border: 1px solid var(--h-rule);
+  border-radius: 20px;
+  box-shadow: 0 1px 3px rgba(23, 27, 22, 0.05);
+}
+.house-all-done { border-color: var(--h-accent); }
+.house-grabs { border: 2px dashed var(--h-rule-strong); background: transparent; }
+.house-h2 { font-size: 1.15rem; font-weight: 600; }
+.house-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 56px;
+  border-radius: 14px;
+  padding: 0 1.25rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
