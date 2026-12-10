@@ -150,6 +150,7 @@ export function TaskRow({
 
   const row = (
     <li
+      aria-busy={pending}
       className={cn(
         'group flex items-start gap-3 border-b border-[var(--tt-rule)] py-3.5 transition-opacity last:border-b-0',
         done && 'opacity-60'

@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { HomeRefresh } from '@/components/todotwo/tasks/home-refresh'
 import {
   AlertCircle,
   ArrowRight,
@@ -29,6 +31,7 @@ import { AskForHelp } from '@/components/todotwo/tasks/ask-for-help'
 import { OpenHelpRequests, type OpenHelpRequest } from '@/components/todotwo/tasks/open-help-requests'
 import { ProjectForm } from '@/components/todotwo/tasks/project-form'
 import { getTodoTwoBrowserClient } from '@/lib/todotwo/db-browser'
+import { FARM_PAIRINGS } from '@/lib/todotwo/domain/farm-rules'
 import { isFinished } from '@/lib/todotwo/domain/task-status'
 import { plannedThisWeek, projectPlanLabel } from '@/lib/todotwo/domain/project-planning'
 import { farmWeek } from '@/lib/todotwo/domain/weekly-projects'
@@ -75,6 +78,35 @@ function sortTasks(tasks: QueryTaskRow[]): QueryTaskRow[] {
   })
 }
 
+function AnimalTaskList({ tasks, children, className = 'list-none' }: {
+  tasks: QueryTaskRow[]
+  children: (task: QueryTaskRow) => React.ReactNode
+  className?: string
+}) {
+  const pairs = FARM_PAIRINGS.filter((pair) => pair.labels.length === 2)
+  const pairFor = (task: QueryTaskRow) => pairs.find((pair) =>
+    pair.labels.some((label) => task.title.toLowerCase().includes(label.toLowerCase()))
+  )
+  const groups = pairs.map((pair) => ({
+    id: pair.id,
+    label: pair.labels.join(' + '),
+    tasks: tasks.filter((task) => pairFor(task)?.id === pair.id),
+  }))
+  const otherTasks = tasks.filter((task) => !pairFor(task))
+
+  return (
+    <div className="flex flex-col gap-3">
+      {groups.filter((group) => group.tasks.length > 0).map((group) => (
+        <section key={group.id} aria-label={group.label}>
+          <h3 className="mb-1 text-[12px] font-semibold text-[var(--tt-accent)]">{group.label}</h3>
+          <ul className={className}>{sortTasks(group.tasks).map(children)}</ul>
+        </section>
+      ))}
+      {otherTasks.length > 0 ? <ul className={className}>{otherTasks.map(children)}</ul> : null}
+    </div>
+  )
+}
+
 export function TodayWorkspace({
   dateHeading,
   greeting,
@@ -114,6 +146,8 @@ export function TodayWorkspace({
   dailySeriesIds: string[]
   olderOpenCount: number
 }) {
+  const router = useRouter()
+  const pendingClaims = React.useRef(new Set<string>())
   const [tab, setTab] = React.useState<WorkspaceTab>('my-day')
   const [teamDay, setTeamDay] = React.useState<'today' | 'yesterday'>('today')
   const [teamFilter, setTeamFilter] = React.useState<'all' | 'active' | 'done'>('all')
@@ -141,6 +175,7 @@ export function TodayWorkspace({
   const [projects, setProjects] = React.useState<QueryTaskRow[]>(initialProjects)
 
   // Keep state synced when server props change (e.g., after QuickAdd or ProjectForm)
+  React.useEffect(() => setBarnNote(initialBarnNote), [initialBarnNote])
   React.useEffect(() => setOverdue(initialOverdue), [initialOverdue])
   React.useEffect(() => setMine(initialMine), [initialMine])
   React.useEffect(() => setUnclaimed(initialUnclaimed), [initialUnclaimed])
@@ -195,6 +230,9 @@ export function TodayWorkspace({
         const fromOverdue = overdue.find((t) => t.id === taskId)
         const fromMine = mine.find((t) => t.id === taskId)
         const target = fromOverdue ?? fromMine
+          ?? everyoneToday.find((t) => t.id === taskId)
+          ?? weeklyTasks.find((t) => t.id === taskId)
+          ?? projects.find((t) => t.id === taskId)
         if (fromOverdue) setOverdue((prev) => prev.filter((t) => t.id !== taskId))
         if (fromMine) setMine((prev) => prev.filter((t) => t.id !== taskId))
         if (target) {
@@ -211,18 +249,20 @@ export function TodayWorkspace({
           const restored = { ...fromDone, status: 'assigned' }
           if (restored.due_date && restored.due_date < today) {
             setOverdue((prev) => sortTasks([...prev, restored]))
-          } else {
+          } else if (restored.due_date === today) {
             setMine((prev) => sortTasks([...prev, restored]))
           }
         }
       }
     },
-    [doneToday, mine, overdue, today]
+    [doneToday, mine, overdue, today, everyoneToday, weeklyTasks, projects]
   )
 
   // Instant optimistic claim (0 ms UI update, background Supabase RPC)
   async function handleClaim(task: QueryTaskRow, source: 'unclaimed' | 'weekly' | 'projects') {
-    const claimedTask: QueryTaskRow = { ...task, assignee: currentPerson }
+    if (pendingClaims.current.has(task.id)) return
+    pendingClaims.current.add(task.id)
+    const claimedTask: QueryTaskRow = { ...task, status: 'assigned', assignee: currentPerson }
 
     if (source === 'unclaimed') {
       setUnclaimed((prev) => prev.filter((t) => t.id !== task.id))
@@ -242,20 +282,30 @@ export function TodayWorkspace({
       setEveryoneToday((prev) => sortTasks([...prev.filter((t) => t.id !== task.id), claimedTask]))
     }
 
+    setWeeklyTasks((prev) => prev.map((t) => t.id === task.id ? claimedTask : t))
+    setProjects((prev) => prev.map((t) => t.id === task.id ? claimedTask : t))
+    if (task.due_date === today) setUnclaimed((prev) => prev.filter((t) => t.id !== task.id))
+
     showToast(`Claimed "${task.title}"`)
 
-    const supabase = getTodoTwoBrowserClient()
-    const { error } = await supabase.rpc('claim_task', { p_task_id: task.id })
+    let error: { message: string } | null = null
+    try {
+      const result = await getTodoTwoBrowserClient().rpc('claim_task', { p_task_id: task.id })
+      error = result.error
+    } catch {
+      error = { message: 'Connection failed' }
+    } finally {
+      pendingClaims.current.delete(task.id)
+    }
     if (error) {
-      // Roll back cleanly
-      if (source === 'unclaimed') {
-        setUnclaimed((prev) => sortTasks([...prev, task]))
-        setMine((prev) => prev.filter((t) => t.id !== task.id))
-        setEveryoneToday((prev) => prev.filter((t) => t.id !== task.id))
-      } else if (source === 'weekly') {
-        setWeeklyTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)))
-      } else {
-        setProjects((prev) => prev.map((t) => (t.id === task.id ? task : t)))
+      router.refresh()
+      // Revert this task everywhere without undoing other tasks' changes.
+      setMine((prev) => prev.filter((t) => t.id !== task.id))
+      setEveryoneToday((prev) => prev.map((t) => t.id === task.id ? task : t))
+      setWeeklyTasks((prev) => prev.map((t) => t.id === task.id ? task : t))
+      setProjects((prev) => prev.map((t) => t.id === task.id ? task : t))
+      if (task.due_date === today) {
+        setUnclaimed((prev) => sortTasks([...prev.filter((t) => t.id !== task.id), task]))
       }
       showToast(
         /already has that task/i.test(error.message)
@@ -415,7 +465,8 @@ export function TodayWorkspace({
             <h1 className="mt-0.5 text-[26px] leading-tight text-[var(--tt-ink)]">{greeting}</h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <HomeRefresh />
             {canManageProjects ? (
               <button
                 type="button"
@@ -428,7 +479,7 @@ export function TodayWorkspace({
             ) : null}
             <Link
               href={todoTwoRoutes.upcoming()}
-              className="hidden items-center gap-1.5 rounded-xl border border-[var(--tt-rule-strong)] bg-[var(--tt-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--tt-ink)] shadow-[var(--tt-shadow-xs)] transition-colors hover:bg-[var(--tt-surface-2)] sm:inline-flex"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--tt-rule-strong)] bg-[var(--tt-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--tt-ink)] shadow-[var(--tt-shadow-xs)] transition-colors hover:bg-[var(--tt-surface-2)]"
             >
               <CalendarRange className="h-4 w-4 text-[var(--tt-accent)]" aria-hidden="true" />
               Plan week
@@ -729,8 +780,8 @@ export function TodayWorkspace({
                         </span>
                         {isNow ? <StatusPill tone="accent">Now</StatusPill> : null}
                       </div>
-                      <ul className="list-none">
-                        {slotGroup.tasks.map((task) => (
+                      <AnimalTaskList tasks={slotGroup.tasks} className="list-none">
+                        {(task) => (
                           <TaskRow
                             key={task.id}
                             task={task}
@@ -747,15 +798,15 @@ export function TodayWorkspace({
                               />
                             }
                           />
-                        ))}
-                      </ul>
+                        )}
+                      </AnimalTaskList>
                     </div>
                   )
                 })}
               </div>
             ) : (
-              <ul className="list-none">
-                {mine.map((task) => (
+              <AnimalTaskList tasks={mine} className="list-none">
+                {(task) => (
                   <TaskRow
                     key={task.id}
                     task={task}
@@ -769,8 +820,8 @@ export function TodayWorkspace({
                       <AskForHelp taskId={task.id} alreadyAsked={askedTaskIds.has(task.id)} />
                     }
                   />
-                ))}
-              </ul>
+                )}
+              </AnimalTaskList>
             )}
           </Surface>
 
@@ -793,8 +844,8 @@ export function TodayWorkspace({
                 Due today with no owner yet. Tap to claim instantly.
               </p>
 
-              <ul className="list-none divide-y divide-[var(--tt-rule)]">
-                {unclaimed.map((task) => {
+              <AnimalTaskList tasks={unclaimed} className="list-none divide-y divide-[var(--tt-rule)]">
+                {(task) => {
                   const at = timeLabel(task.due_at)
                   const isDaily = Boolean(task.series_id && dailySeries.has(task.series_id))
                   const yInfo = task.series_id ? yesterdayBySeriesId.get(task.series_id) : null
@@ -856,8 +907,8 @@ export function TodayWorkspace({
                       </div>
                     </li>
                   )
-                })}
-              </ul>
+                }}
+              </AnimalTaskList>
             </Surface>
           ) : null}
 
@@ -1104,13 +1155,19 @@ export function TodayWorkspace({
                       />
                     </div>
 
-                    <ul className="flex flex-col gap-1.5 list-none">
-                      {tasks.map((task) => {
+                    <AnimalTaskList tasks={tasks} className="flex flex-col gap-1.5 list-none">
+                      {(task) => {
                         const finished = isFinished(task.status)
                         const at = timeLabel(task.due_at)
                         const completedAt = task.completed_at
                           ? formatFarm(new Date(task.completed_at), 'HH:mm')
                           : null
+                        if (isMe && teamDay === 'today') {
+                          return (
+                            <TaskRow key={task.id} task={task} timeLabel={at}
+                              hideAssignee onStatusChange={handleStatusChange} />
+                          )
+                        }
                         return (
                           <li key={task.id}>
                             <Link
@@ -1162,8 +1219,8 @@ export function TodayWorkspace({
                             </Link>
                           </li>
                         )
-                      })}
-                    </ul>
+                      }}
+                    </AnimalTaskList>
                   </Surface>
                 )
               })}
@@ -1214,7 +1271,10 @@ export function TodayWorkspace({
               </p>
             ) : (
               <ul className="list-none divide-y divide-[var(--tt-rule)]">
-                {openWeekly.map((task) => (
+                {openWeekly.map((task) => task.assignee?.id === currentPerson.id ? (
+                  <TaskRow key={task.id} task={task} timeLabel={timeLabel(task.due_at)}
+                    onStatusChange={handleStatusChange} />
+                ) : (
                   <li
                     key={task.id}
                     className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
@@ -1312,6 +1372,12 @@ export function TodayWorkspace({
                         </Button>
                       ) : null}
                     </div>
+                    {task.assignee?.id === currentPerson.id ? (
+                      <ul className="list-none">
+                        <TaskRow task={task} timeLabel={timeLabel(task.due_at)} hideAssignee
+                          onStatusChange={handleStatusChange} />
+                      </ul>
+                    ) : null}
                     {canManageProjects ||
                     task.created_by_person_id === currentPerson.id ||
                     task.assignee?.id === currentPerson.id ? (

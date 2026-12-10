@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useRouter } from 'next/navigation'
 import { AlertTriangle, Check, Loader2, Mic, MicOff, Plus, Sparkles, X } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -73,6 +74,7 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
  * why this is staff-only for now.
  */
 export function QuickAdd({ canManageAll }: { canManageAll: boolean }) {
+  const router = useRouter()
   const [open, setOpen] = React.useState(false)
   const [text, setText] = React.useState('')
   const [listening, setListening] = React.useState(false)
@@ -184,6 +186,7 @@ export function QuickAdd({ canManageAll }: { canManageAll: boolean }) {
       }
 
       setCreated(true)
+      router.refresh()
       setProposal(null)
       setText('')
     } catch {

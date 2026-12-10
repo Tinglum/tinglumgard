@@ -24,6 +24,7 @@ describe('the weekly project plan', () => {
         { data: [task('morning goats', '2026-11-02', 'daily'), task('Friday cleanup', '2026-11-06', 'weekly'), task('missed workshop', '2026-10-27', 'weekly'), task('Friday goats', '2026-11-06', 'daily'), task('Monday cleanup', '2026-11-02', 'weekly', 'farm', 'assigned'), task('Monday repair', '2026-11-02', null, 'farm', 'assigned')] },
         { data: [task('done project', '2026-11-02', 'weekly', null, 'completed')] },
         { count: 0 },
+        { data: [] }, // Yesterday is fetched before the farm-project query.
         { data: [task('build shelving', null, null, 'farm'), task('undated claimed project', null, null, 'farm', 'assigned'), task('future project', '2026-11-20', null, 'farm', 'assigned'), task('Monday repair', '2026-11-02', null, 'farm', 'assigned'), { ...task('next week project', null, null, 'farm', 'assigned'), planned_week: '2026-11-09' }, { ...task('this week project', null, null, 'farm', 'assigned'), planned_week: '2026-11-02' }] },
       ],
       task_series: [{ data: [{ id: 'daily', rrule: 'FREQ=DAILY' }, { id: 'weekly', rrule: 'FREQ=WEEKLY;BYDAY=FR' }] }],
