@@ -23,7 +23,7 @@ import {
 interface MobileCheckoutProps {
   step: number;
   setStep: (step: number) => void;
-  boxSize: '8' | '9' | '10' | '12' | '';
+  boxSize: '4' | '8' | '9' | '10' | '12' | '';
   presets: any[];
   selectedPreset: any | null;
   setSelectedPreset: (preset: any) => void;

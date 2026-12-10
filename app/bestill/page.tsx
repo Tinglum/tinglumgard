@@ -120,7 +120,7 @@ export default function CheckoutPage() {
   const step3Ref = useRef<HTMLDivElement>(null);
   const step4Ref = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(1);
-  const [boxSize, setBoxSize] = useState<'8' | '9' | '10' | '12' | ''>('');
+  const [boxSize, setBoxSize] = useState<'4' | '8' | '9' | '10' | '12' | ''>('');
   const [mangalitsaPresets, setMangalitsaPresets] = useState<MangalitsaPreset[]>([]);
   const [mangalitsaPreset, setMangalitsaPreset] = useState<MangalitsaPreset | null>(null);
   const [ribbeChoice, setRibbeChoice] = useState<'tynnribbe' | 'familieribbe' | 'porchetta' | 'butchers_choice' | ''>('butchers_choice');
@@ -314,7 +314,8 @@ export default function CheckoutPage() {
     let active = true;
     (async () => {
       try {
-        const response = await fetch('/api/mangalitsa/presets');
+        const requestedPreset = searchParams.get('preset');
+        const response = await fetch(`/api/mangalitsa/presets${requestedPreset ? `?preset=${encodeURIComponent(requestedPreset)}` : ''}`);
         const data = await response.json();
         if (active) {
           setMangalitsaPresets(data.presets || []);
@@ -378,7 +379,7 @@ export default function CheckoutPage() {
       if (matchedByRecipeExtra) {
         setRecipeHintMode('matched_box');
         setMangalitsaPreset(matchedByRecipeExtra);
-        setBoxSize(String(matchedByRecipeExtra.target_weight_kg) as '8' | '9' | '10' | '12');
+        setBoxSize(String(matchedByRecipeExtra.target_weight_kg) as '4' | '8' | '9' | '10' | '12');
         setStep(1);
         return;
       }
@@ -414,7 +415,7 @@ export default function CheckoutPage() {
 
     setRecipeHintMode('matched_box');
     setMangalitsaPreset(selected);
-    setBoxSize(String(selected.target_weight_kg) as '8' | '9' | '10' | '12');
+    setBoxSize(String(selected.target_weight_kg) as '4' | '8' | '9' | '10' | '12');
     if (matchedBySlug || matchedByWeight) {
       setStep(2);
     }
@@ -1232,7 +1233,7 @@ export default function CheckoutPage() {
             selectedPreset={mangalitsaPreset}
             setSelectedPreset={(preset) => {
               setMangalitsaPreset(preset);
-              setBoxSize(String(preset.target_weight_kg) as '8' | '9' | '10' | '12');
+              setBoxSize(String(preset.target_weight_kg) as '4' | '8' | '9' | '10' | '12');
             }}
             ribbeChoice={ribbeChoice}
             setRibbeChoice={setRibbeChoice}
@@ -1363,7 +1364,7 @@ export default function CheckoutPage() {
                       aria-pressed={isSelected}
                       onClick={() => {
                         setMangalitsaPreset(preset);
-                        setBoxSize(String(preset.target_weight_kg) as '8' | '9' | '10' | '12');
+                        setBoxSize(String(preset.target_weight_kg) as '4' | '8' | '9' | '10' | '12');
                         if (step === 1) setStep(2);
                       }}
                       className={cn(

@@ -5,6 +5,9 @@ export const PIG_AMBASSADOR_MAX_FRIENDS = 4;
 export const PIG_CAMPAIGN_SUBJECT = 'Hilsen fra Kenneth på Tinglum Gård';
 export const PIG_SITE = 'https://xn--tinglumgrd-85a.no';
 export const PIG_DISPLAY_HOST = 'tinglumgård.no';
+// Boxes left out of the box pickers; reached only through their own page (/minikasse).
+export const PIG_MINI_BOX_SLUG = 'minikasse';
+export const HIDDEN_PRESET_SLUGS = [PIG_MINI_BOX_SLUG];
 
 export function isPigAmbassadorCode(code?: string | null) {
   return Boolean(code && code.trim().toUpperCase().startsWith(PIG_AMBASSADOR_PREFIX));

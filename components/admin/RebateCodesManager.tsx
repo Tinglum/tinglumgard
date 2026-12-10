@@ -65,12 +65,13 @@ export function RebateCodesManager() {
   const [validFrom, setValidFrom] = useState('');
   const [validUntil, setValidUntil] = useState('');
   const [minOrderAmount, setMinOrderAmount] = useState('');
-  // Mangalitsa box presets (slugs) — the current 4 real product options.
+  // Mangalitsa box presets (slugs) — the 4 boxes plus the minikasse.
   const PRESET_OPTIONS: { slug: string; label: string }[] = [
     { slug: 'premium-cuts', label: 'Premium Cuts' },
     { slug: 'bbq-steakhouse', label: 'BBQ og Steakhouse' },
     { slug: 'julespesial', label: 'Julespesial' },
     { slug: 'familieboks', label: 'Familieboks' },
+    { slug: 'minikasse', label: 'Minikasse' },
   ];
   const [applicablePresets, setApplicablePresets] = useState<string[]>(
     PRESET_OPTIONS.map((p) => p.slug)
@@ -100,7 +101,11 @@ export function RebateCodesManager() {
     setError(null);
 
     try {
-      const applicableTo = applicablePresets;
+      // Production's validate_rebate_code still matches on '<weight>kg', so the
+      // minikasse also needs its weight tag to be accepted.
+      const applicableTo = applicablePresets.includes('minikasse')
+        ? [...applicablePresets, '4kg']
+        : applicablePresets;
 
       const response = await fetch('/api/admin/rebate-codes', {
         method: 'POST',

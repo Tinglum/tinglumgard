@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
         // Default new codes to apply to all 4 current Mangalitsa presets
         // (scoped by slug, which is unambiguous — unlike weight, since
         // premium-cuts and julespesial both target 8kg).
-        applicable_to: applicableTo || ['premium-cuts', 'bbq-steakhouse', 'julespesial', 'familieboks'],
+        applicable_to: applicableTo || ['premium-cuts', 'bbq-steakhouse', 'julespesial', 'familieboks', 'minikasse', '4kg'],
         description: description || '',
         created_by: session.name || session.email,
         is_active: true,

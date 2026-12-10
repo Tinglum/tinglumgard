@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { HIDDEN_PRESET_SLUGS } from '@/lib/pig-campaign';
 import { supabaseAdmin } from '@/lib/supabase/server';
 import { logError } from '@/lib/logger';
 
@@ -335,8 +336,10 @@ async function normalizeLegacyPresets(presetRows: PresetRow[]) {
   }));
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    // Hidden boxes (e.g. the minikasse) are only returned when asked for by slug.
+    const requestedSlug = request.nextUrl.searchParams.get('preset');
     const { data: presets, error: presetsError } = await supabaseAdmin
       .from('mangalitsa_box_presets')
       .select('*')
@@ -348,7 +351,9 @@ export async function GET() {
       return NextResponse.json({ error: 'Failed to fetch presets' }, { status: 500 });
     }
 
-    const presetRows = (presets || []) as PresetRow[];
+    const presetRows = ((presets || []) as PresetRow[]).filter(
+      (preset) => !HIDDEN_PRESET_SLUGS.includes(preset.slug) || preset.slug === requestedSlug
+    );
     if (presetRows.length === 0) {
       return NextResponse.json(
         { presets: [] },
