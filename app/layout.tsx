@@ -26,10 +26,10 @@ export const metadata: Metadata = {
       'Lokalt kjøtt fra utegående Mangalitsa ullgris. Henting på gården, i Trondheim 20. desember, og langs E6 og på Majorstuen i Oslo 21. desember.',
     images: [
       {
-        url: '/recipes/norsk-ribbe-uten-svor.png',
-        width: 1536,
-        height: 1024,
-        alt: 'Saftig, langstekt ullgrisribbe fra Tinglum Gård',
+        url: '/recipes/julespesial-box.jpg',
+        width: 1264,
+        height: 795,
+        alt: 'Julekasse med ullgris fra Tinglum Gård',
       },
     ],
   },
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     title: 'Ullgris til jul fra Tinglum Gård',
     description:
       'Lokalt kjøtt fra utegående Mangalitsa ullgris. Trondheim 20. desember · E6 og Oslo 21. desember.',
-    images: ['/recipes/norsk-ribbe-uten-svor.png'],
+    images: ['/recipes/julespesial-box.jpg'],
   },
   robots: {
     index: true,
