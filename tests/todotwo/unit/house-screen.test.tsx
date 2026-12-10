@@ -50,3 +50,14 @@ it('counts recurring jobs separately and keeps shopping below the main informati
   const daily = screen.getByRole('list', { name: "Today's tasks" })
   expect(daily).toHaveStyle({ gridTemplateRows: 'repeat(1, minmax(0, 1fr))' })
 })
+
+
+it('counts only unfinished tasks without an assignee as unassigned', () => {
+  const base = data.areas[0].tasks[0]
+  render(<HouseScreen data={{ ...data, areas: [{ label: 'General', tasks: [
+    { ...base, id: 'open', who: null, whoId: null },
+    { ...base, id: 'done', status: 'completed', who: null, whoId: null },
+    { ...base, id: 'assigned' },
+  ] }] }} />)
+  expect(screen.getByText('1/3 done · 1 unassigned')).toBeVisible()
+})

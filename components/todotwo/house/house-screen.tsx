@@ -175,6 +175,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
   const weeklySorted = [...data.weekly].sort((a, b) => rank(a) - rank(b))
   const dailyAll = data.areas.flatMap((a) => a.tasks)
   const dailyDone = dailyAll.filter(isDone).length
+  const dailyUnassigned = dailyAll.filter((task) => !isDone(task) && !task.whoId).length
   const offToday = data.daysOff.find((d) => d.date === data.today)?.name ?? null
   const urgent = data.notices.find((n) => n.urgency !== 'info')
 
@@ -376,8 +377,8 @@ export function HouseScreen({ data }: { data: HouseData }) {
         <section className="house-daily house-card flex min-h-0 flex-col p-4">
           <div className="mb-3 flex items-baseline gap-2">
             <h2 className="text-2xl font-semibold">Today</h2>
-            <span className="ml-auto text-[15px] text-[var(--h-ink-3)]">
-              {dailyDone} of {dailyAll.length} done
+            <span className="ml-auto text-right text-[13px] leading-tight text-[var(--h-ink-3)]">
+              {dailyDone}/{dailyAll.length} done · {dailyUnassigned} unassigned
             </span>
           </div>
           <ul aria-label="Today's tasks" className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-1.5" style={{ gridTemplateRows: `repeat(${Math.max(1, data.areas.length)}, minmax(0, 1fr))` }}>
