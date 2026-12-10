@@ -113,25 +113,40 @@ type Pending = { id: string; title: string; who: string; done: boolean }
 export function HouseScreen({ data }: { data: HouseData }) {
   const router = useRouter()
   const [now, setNow] = React.useState<Date | null>(null)
+  const [selectedArea, setSelectedArea] = React.useState<HouseData['areas'][number] | null>(null)
   const [confirm, setConfirm] = React.useState<Pending | null>(null)
   const [overrides, setOverrides] = React.useState<Record<string, boolean>>({})
   const [toast, setToast] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
 
+  const interacting = React.useRef(false)
+  interacting.current = busy || !!confirm || !!selectedArea
+  const canRefresh = () => navigator.onLine && document.visibilityState === 'visible'
+    && !interacting.current && !document.activeElement?.matches('input, textarea, select')
+
   // Clock tick, auto refresh, and a screen wake lock so the wall never sleeps.
   React.useEffect(() => {
     setNow(new Date())
     const tick = setInterval(() => setNow(new Date()), 15_000)
-    const refresh = setInterval(() => router.refresh(), REFRESH_MS)
+    const refresh = setInterval(() => { if (canRefresh()) router.refresh() }, REFRESH_MS)
+    // Restart the long-running tablet page periodically to release browser resources.
+    const reload = setInterval(() => { if (canRefresh()) window.location.reload() }, 30 * 60_000)
     let lock: { release: () => Promise<void> } | null = null
     const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
-    const grab = () => nav.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => undefined)
+    const grab = () => {
+      if (lock) return
+      nav.wakeLock?.request('screen').then((l) => {
+        lock = l
+        ;(l as unknown as EventTarget).addEventListener?.('release', () => { lock = null })
+      }).catch(() => undefined)
+    }
     grab()
-    const onVisible = () => document.visibilityState === 'visible' && (grab(), router.refresh())
+    const onVisible = () => { if (document.visibilityState === 'visible') { grab(); if (canRefresh()) router.refresh() } }
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       clearInterval(tick)
       clearInterval(refresh)
+      clearInterval(reload)
       document.removeEventListener('visibilitychange', onVisible)
       lock?.release().catch(() => undefined)
     }
@@ -168,11 +183,18 @@ export function HouseScreen({ data }: { data: HouseData }) {
     const target = confirm
     setOverrides((o) => ({ ...o, [target.id]: !target.done }))
     setConfirm(null)
-    const db = getTodoTwoBrowserClient()
-    const { error } = target.done
-      ? await db.rpc('uncomplete_task', { p_task_id: target.id })
-      : await db.rpc('complete_task', { p_task_id: target.id, p_has_enough_food: null })
-    setBusy(false)
+    let error: unknown = null
+    try {
+      const db = getTodoTwoBrowserClient()
+      const result = target.done
+        ? await db.rpc('uncomplete_task', { p_task_id: target.id })
+        : await db.rpc('complete_task', { p_task_id: target.id, p_has_enough_food: null })
+      error = result.error
+    } catch (caught) {
+      error = caught
+    } finally {
+      setBusy(false)
+    }
     if (error) {
       setOverrides((o) => ({ ...o, [target.id]: target.done }))
       setToast(`Couldn't update "${target.title}". Open it in the app on your phone.`)
@@ -357,7 +379,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
                     type="button"
                     disabled={!next}
                     onClick={() =>
-                      next && setConfirm({ id: next.id, title: next.title, who: next.who ?? 'the team', done: isDone(next) })
+                      next && setSelectedArea(area)
                     }
                     className={`flex min-h-[54px] [@media(max-height:780px)]:min-h-[46px] w-full items-center gap-3 rounded-xl px-3 py-2 [@media(max-height:780px)]:py-1 text-left transition active:scale-[0.99] ${
                       allDone ? 'bg-[var(--h-done-bg)]' : 'bg-[var(--h-soft)] hover:bg-[var(--h-soft-hover)]'
@@ -484,9 +506,32 @@ export function HouseScreen({ data }: { data: HouseData }) {
         </aside>
       </div>
 
+      {selectedArea && (
+        <div role="dialog" aria-modal="true" aria-label={selectedArea.label}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6"
+          onClick={() => setSelectedArea(null)}>
+          <div className="house-card max-h-[85vh] w-full max-w-xl overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
+            <h2 className="mb-4 text-2xl font-semibold">{selectedArea.label}</h2>
+            <ul className="flex flex-col gap-2">
+              {selectedArea.tasks.map((task) => (
+                <li key={task.id}>
+                  <button type="button" disabled={busy || task.status === 'verified' || task.status === 'awaiting_verification'}
+                    className="house-btn w-full justify-between bg-[var(--h-soft)] text-left disabled:opacity-50"
+                    onClick={() => { setSelectedArea(null); setConfirm({ id: task.id, title: task.title, who: task.who ?? 'the team', done: isDone(task) }) }}>
+                    <span>{isDone(task) ? '✓ ' : ''}{task.title}</span>
+                    <span className="text-sm text-[var(--h-ink-3)]">{task.who ?? 'Unassigned'}{task.dueAt ? ` · ${timeOf(task.dueAt)}` : ''}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="house-btn mt-4 w-full bg-[var(--h-soft)]" onClick={() => setSelectedArea(null)}>Close</button>
+          </div>
+        </div>
+      )}
+
       {/* Confirm sheet */}
       {confirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6" onClick={() => setConfirm(null)}>
+        <div role="dialog" aria-modal="true" aria-label="Confirm task" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6" onClick={() => setConfirm(null)}>
           <div className="house-card w-full max-w-lg p-7 text-center" onClick={(e) => e.stopPropagation()}>
             <div className="text-lg text-[var(--h-ink-3)]">{confirm.done ? 'Not finished after all?' : 'Is this done?'}</div>
             <div className="my-3 text-3xl font-semibold">{confirm.title}</div>

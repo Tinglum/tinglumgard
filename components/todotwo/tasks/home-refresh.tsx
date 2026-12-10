@@ -32,7 +32,7 @@ export function HomeRefresh() {
       onClick={() => startRefresh(() => router.refresh())}
       title="Updates automatically every 2 minutes while this page is active">
       <RefreshCw className={pending ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
-      {pending ? 'Refreshingâ€¦' : 'Refresh'}
+      {pending ? 'Refreshing...' : 'Refresh'}
     </Button>
   )
 }

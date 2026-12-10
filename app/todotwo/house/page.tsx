@@ -26,8 +26,8 @@ export const metadata: Metadata = { title: 'House screen' }
  * that matches none goes under General.
  */
 const AREAS: { label: string; keys: string[] }[] = [
-  { label: 'Goats and pigs', keys: ['goat', 'pig'] },
-  { label: 'Rabbits and chickens', keys: ['rabbit', 'chicken', 'duck'] },
+  { label: 'Goats and rabbits', keys: ['goat', 'rabbit'] },
+  { label: 'Chickens, ducks and pigs', keys: ['chicken', 'duck', 'pig'] },
   { label: 'Breakfast', keys: ['breakfast'] },
   { label: 'Dinner', keys: ['dinner'] },
   { label: 'Kitchen', keys: ['kitchen'] },
