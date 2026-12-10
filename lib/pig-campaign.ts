@@ -57,6 +57,20 @@ export function pigShareMessage(code: string, lang = 'no', options?: { isAmbassa
     : `I've ordered Mangalitsa pork from Tinglum Farm! You get 15% off your box through my link. When you order and pay the deposit, I also earn credit towards my box. See the contents, prices and collection options: ${shareUrl}`;
 }
 
+// A longer, personal post for a Facebook wall or group. The short message stays for chat and SMS.
+export function pigSamplePost(code: string, lang = 'no', options?: { isAmbassador?: boolean }) {
+  const shareUrl = pigShareDisplayUrl(code);
+  const ambassador = options?.isAmbassador ?? isPigAmbassadorCode(code);
+  if (lang !== 'no') {
+    return ambassador
+      ? `Looking for something special for Christmas dinner? 🎄\n\nTinglum Farm in Namdalseid sells boxes of free-range Mangalitsa pork, with ribs, sausages and everything you need for the holidays.\n\nWith my link you get 15% off your box:\n${shareUrl}\n\nCollection in Trondheim 20 Dec, along the E6 and in Majorstuen, Oslo 21 Dec, or at the farm. Ask me if you have any questions!`
+      : `We have ordered a Christmas box of Mangalitsa pork from Tinglum Farm and are already looking forward to the ribs! 🎄\n\nThe pigs are free-range Mangalitsa from Namdalseid.\n\nWith my link you get 15% off your own box:\n${shareUrl}\n\nCollection in Trondheim 20 Dec, along the E6 and in Majorstuen, Oslo 21 Dec, or at the farm. Ask me if you have any questions!`;
+  }
+  return ambassador
+    ? `På jakt etter noe ekstra godt til julemiddagen? 🎄\n\nTinglum Gård i Namdalseid selger kjøttbokser fra utegående ullgris (Mangalitsa), med ribbe, pølser og alt du trenger til jul.\n\nMed lenken min får du 15 % rabatt på boksen:\n${shareUrl}\n\nHenting i Trondheim 20. desember, langs E6 og på Majorstuen i Oslo 21. desember, eller på gården. Spør meg gjerne hvis du lurer på noe!`
+    : `Vi har bestilt julekasse med ullgris fra Tinglum Gård, og gleder oss allerede til ribba! 🎄\n\nGrisene er utegående Mangalitsa fra Namdalseid.\n\nMed lenken min får du 15 % rabatt på din egen boks:\n${shareUrl}\n\nHenting i Trondheim 20. desember, langs E6 og på Majorstuen i Oslo 21. desember, eller på gården. Spør meg gjerne hvis du lurer på noe!`;
+}
+
 export function pigShareLinks(code: string, lang = 'no', options?: { isAmbassador?: boolean }) {
   const url = pigShareUrl(code);
   const message = pigShareMessage(code, lang, options);

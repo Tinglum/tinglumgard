@@ -22,6 +22,7 @@ import {
   PIG_AMBASSADOR_REWARD_NOK,
   pigShareLinks,
 } from '@/lib/pig-campaign';
+import { PigShareHelp } from '@/components/PigShareHelp';
 
 function WhatsAppIcon() {
   return (
@@ -899,6 +900,12 @@ export default function ShareHubPage() {
                   href={links.facebook}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(links.message).then(() => {
+                      setCopiedMode('message');
+                      setStatus('Teksten er kopiert. Facebook tar bare med lenken, så hold fingeren i tekstfeltet der og velg «Lim inn».');
+                    }).catch(() => {});
+                  }}
                   className="flex min-h-[48px] items-center justify-center gap-2 border border-[#d5cebf] bg-[#faf6ed] px-3 py-2.5 text-xs font-bold text-[#292b24] transition hover:border-[#292b24] hover:bg-[#f1ecdf]"
                 >
                   <FacebookIcon />
@@ -1008,6 +1015,10 @@ export default function ShareHubPage() {
               </div>
             )}
           </div>
+        </div>
+
+        <div className="mt-6">
+          <PigShareHelp code={code} isAmbassador={isAmbassador} />
         </div>
       </section>
 
