@@ -27,6 +27,7 @@ describeAsk('asking the group to take a task', () => {
   let owner: Actor
   let helper: Actor
   let bystander: Actor
+  let staff: Actor
   const taskIds: string[] = []
 
   async function makeTaskFor(personId: string): Promise<string> {
@@ -48,6 +49,7 @@ describeAsk('asking the group to take a task', () => {
     owner = await createActor(e, 'ask-owner', ['workawayer'])
     helper = await createActor(e, 'ask-helper', ['workawayer'])
     bystander = await createActor(e, 'ask-bystander', ['workawayer'])
+    staff = await createActor(e, 'ask-staff', ['coordinator'])
   })
 
   afterAll(async () => {
@@ -57,7 +59,7 @@ describeAsk('asking the group to take a task', () => {
       await db.from('task_assignments').delete().in('task_id', taskIds)
       await db.from('tasks').delete().in('id', taskIds)
     }
-    for (const actor of [owner, helper, bystander]) {
+    for (const actor of [owner, helper, bystander, staff]) {
       if (actor) await destroyActor(e, actor)
     }
   })
@@ -79,6 +81,14 @@ describeAsk('asking the group to take a task', () => {
       .eq('task_id', taskId)
       .is('unassigned_at', null)
       .maybeSingle()
+    expect(assignment?.person_id).toBe(owner.personId)
+  })
+
+  it('lets staff request help without taking ownership', async () => {
+    const taskId = await makeTaskFor(owner.personId)
+    const result = await staff.db.rpc('ask_for_help', { p_task_id: taskId, p_note: 'Requested from the shared tablet' })
+    expect(result.error).toBeNull()
+    const { data: assignment } = await adminClient(e).from('task_assignments').select('person_id').eq('task_id', taskId).is('unassigned_at', null).single()
     expect(assignment?.person_id).toBe(owner.personId)
   })
 

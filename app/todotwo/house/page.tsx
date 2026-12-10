@@ -82,24 +82,31 @@ export default async function HouseScreenPage() {
   const taskSummary = (t: TaskRow): HouseData['weekly'][number] => ({
     id: t.id, title: t.title, status: t.status,
     who: firstName(t.assignee), whoId: t.assignee?.id ?? null, dueDate: t.due_date,
+    dueAt: t.due_at, seriesId: t.series_id, plannedWeek: t.planned_week,
+    isDaily: !!t.series_id && !!todayData?.dailySeriesIds.includes(t.series_id), requiresFeedCheck: t.requires_feed_check,
   })
   const weekly = (todayData?.weeklyTasks ?? [])
     .filter((t) => t.status !== 'cancelled' && t.due_date && t.due_date >= week.start && t.due_date <= week.end)
     .map(taskSummary)
   const upForGrabs = (todayData?.projects ?? []).filter((t) => isOutstanding(t.status)).map(taskSummary)
 
-  // Today's daily jobs, bucketed into the everyday areas.
+  // Match the task name, rather than any room mentioned in its instructions.
   const areas = AREAS.map((a) => ({ label: a.label, tasks: [] as HouseData['areas'][number]['tasks'] }))
   for (const entry of roster) {
     for (const task of entry.tasks) {
       if (task.status === 'cancelled') continue
       const title = task.title.toLowerCase()
-      const index = AREAS.findIndex((a) => a.keys.some((k) => title.includes(k)))
-      areas[index === -1 ? AREAS.findIndex((a) => a.label === 'General') : index].tasks.push({
+      const index = AREAS.findIndex((a) => a.keys.some((k) => title.startsWith(k)))
+      let area = index === -1 ? areas.find((a) => a.label === 'Other tasks') : areas[index]
+      if (!area) { area = { label: 'Other tasks', tasks: [] }; areas.push(area) }
+      area.tasks.push({
         id: task.id,
         title: task.title,
         status: task.status,
         dueAt: task.dueAt,
+        dueDate: today, seriesId: task.seriesId,
+        isDaily: !!task.seriesId && (!todayData || todayData.dailySeriesIds.includes(task.seriesId)),
+        requiresFeedCheck: task.requiresFeedCheck,
         who: entry.personId ? entry.personName : null,
         whoId: entry.personId,
       })
@@ -108,16 +115,15 @@ export default async function HouseScreenPage() {
 
   const data: HouseData = {
     today,
+    currentPersonId: principal.person.id,
+    canManageTasks: principal.isAdmin || principal.roles.includes('coordinator'),
+    people: (todayData?.farmPeople ?? []).map((p) => ({ id: p.id, name: p.preferredName || p.fullName })),
     weekly,
     upForGrabs,
     areas,
     upcoming: (upcoming ?? []).slice(0, 3).map((group) => ({
       date: group.date,
-      tasks: group.tasks.slice(0, 6).map((t) => ({
-        id: t.id,
-        title: t.title,
-        who: t.assignee ? t.assignee.preferredName?.trim() || t.assignee.fullName.split(' ')[0] : null,
-      })),
+      tasks: group.tasks.slice(0, 6).map(taskSummary),
       more: Math.max(0, group.tasks.length - 6),
     })),
     groceries: groceries.tasks.map((t) => ({ id: t.id, title: t.title, claimed: !!t.assignee })),

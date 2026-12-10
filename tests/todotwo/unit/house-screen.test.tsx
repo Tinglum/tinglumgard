@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { HouseScreen, type HouseData } from '@/components/todotwo/house/house-screen'
 const { refresh, router } = vi.hoisted(() => {
   const refresh = vi.fn()
@@ -9,12 +9,16 @@ const { refresh, router } = vi.hoisted(() => {
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('@/lib/todotwo/db-browser', () => ({ getTodoTwoBrowserClient: () => ({ rpc: vi.fn() }) }))
 const data: HouseData = {
-  today: '2026-12-10', weekly: [], upForGrabs: [], areas: [{ label: 'Goats and rabbits', tasks: [
+  today: '2026-12-10', currentPersonId: 'alex', canManageTasks: true, people: [{ id: 'alex', name: 'Alex' }], weekly: [], upForGrabs: [], areas: [{ label: 'Goats and rabbits', tasks: [
     { id: 'goats', title: 'Goats (Morning)', status: 'assigned', dueAt: null, who: 'Alex', whoId: 'alex' },
     { id: 'rabbits', title: 'Rabbits (Morning)', status: 'assigned', dueAt: null, who: 'Alex', whoId: 'alex' },
   ] }], upcoming: [], groceries: [], grocerySuggestions: [], notices: [], daysOff: [],
   arrivals: [], departures: [], weather: null,
 }
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+})
 afterEach(() => { cleanup(); vi.useRealTimers() })
 it('lets the tablet choose either task in an animal round', () => {
   render(<HouseScreen data={data} />)
@@ -22,7 +26,7 @@ it('lets the tablet choose either task in an animal round', () => {
   const dialog = screen.getByRole('dialog', { name: 'Goats and rabbits' })
   expect(within(dialog).getByRole('button', { name: /Goats \(Morning\)/ })).toBeVisible()
   fireEvent.click(within(dialog).getByRole('button', { name: /Rabbits \(Morning\)/ }))
-  expect(within(screen.getByRole('dialog', { name: 'Confirm task' })).getByText('Rabbits (Morning)')).toBeVisible()
+  expect(within(screen.getByRole('dialog', { name: 'Task options' })).getByText('Rabbits (Morning)')).toBeVisible()
 })
 it('pauses automatic refresh while choosing a task', () => {
   vi.useFakeTimers()
@@ -60,4 +64,10 @@ it('counts only unfinished tasks without an assignee as unassigned', () => {
     { ...base, id: 'assigned' },
   ] }] }} />)
   expect(screen.getByText('1/3 done · 1 unassigned')).toBeVisible()
+})
+
+it('returns to the main app from the upper-right button', () => {
+  render(<HouseScreen data={data} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Back to main app' }))
+  expect(router.push).toHaveBeenCalledWith('/todotwo')
 })

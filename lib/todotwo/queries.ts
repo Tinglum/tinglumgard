@@ -1560,6 +1560,8 @@ export interface RosterTask {
   title: string
   status: string
   dueAt: string | null
+  seriesId?: string | null
+  requiresFeedCheck?: boolean
 }
 
 export interface RosterEntry {
@@ -1601,6 +1603,8 @@ export async function getRosterForDate(date: string): Promise<RosterEntry[]> {
       title: task.title,
       status: task.status,
       dueAt: task.due_at,
+      seriesId: task.series_id,
+      requiresFeedCheck: task.requires_feed_check,
     }
 
     if (!task.assignee) {

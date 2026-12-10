@@ -226,3 +226,8 @@
   .house-header > .house-card:nth-child(2) > div:last-child { flex-wrap: wrap; }
   .house-header > .house-card:nth-child(2) > div:last-child > span { white-space: normal; flex-shrink: 1; }
 }
+
+@media (max-width: 899px) {
+  .house-controls { width: 100%; min-width: 0; }
+  .house-controls > .house-card { width: 100%; }
+}

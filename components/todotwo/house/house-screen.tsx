@@ -11,25 +11,27 @@ import {
   Plane,
   Plus,
   ShoppingBasket,
-  Undo2,
   Wind,
-  X,
 } from 'lucide-react'
 
 import { getTodoTwoBrowserClient } from '@/lib/todotwo/db-browser'
 import type { FarmWeather } from '@/lib/todotwo/weather'
 import { TODOTWO_BASE } from '@/lib/todotwo/routes'
+import { HouseTaskActions, type HouseTask } from '@/components/todotwo/house/house-task-actions'
 import { HOUSE_BYPASS_KEY } from '@/components/todotwo/house/house-mode'
 
 export interface HouseData {
   today: string
-  weekly: { id: string; title: string; status: string; who: string | null; whoId: string | null; dueDate: string | null }[]
+  currentPersonId: string
+  canManageTasks: boolean
+  people: { id: string; name: string }[]
+  weekly: HouseTask[]
   upForGrabs: HouseData['weekly']
   areas: {
     label: string
-    tasks: { id: string; title: string; status: string; dueAt: string | null; who: string | null; whoId: string | null }[]
+    tasks: HouseTask[]
   }[]
-  upcoming: { date: string; tasks: { id: string; title: string; who: string | null }[]; more: number }[]
+  upcoming: { date: string; tasks: HouseTask[]; more: number }[]
   groceries: { id: string; title: string; claimed: boolean }[]
   grocerySuggestions: string[]
   notices: {
@@ -109,19 +111,19 @@ function greeting(hour: number) {
   return 'Good evening'
 }
 
-type Pending = { id: string; title: string; who: string; done: boolean }
+type Pending = HouseTask
 
 export function HouseScreen({ data }: { data: HouseData }) {
   const router = useRouter()
   const [now, setNow] = React.useState<Date | null>(null)
   const [selectedArea, setSelectedArea] = React.useState<HouseData['areas'][number] | null>(null)
   const [confirm, setConfirm] = React.useState<Pending | null>(null)
+  const taskDialog = React.useRef<HTMLDialogElement>(null)
   const [overrides, setOverrides] = React.useState<Record<string, boolean>>({})
   const [toast, setToast] = React.useState<string | null>(null)
-  const [busy, setBusy] = React.useState(false)
 
   const interacting = React.useRef(false)
-  interacting.current = busy || !!confirm || !!selectedArea
+  interacting.current = !!confirm || !!selectedArea
   const canRefresh = () => navigator.onLine && document.visibilityState === 'visible'
     && !interacting.current && !document.activeElement?.matches('input, textarea, select')
 
@@ -153,6 +155,13 @@ export function HouseScreen({ data }: { data: HouseData }) {
     }
   }, [router])
 
+  React.useEffect(() => {
+    const dialog = taskDialog.current
+    if (!confirm || !dialog) return
+    dialog.showModal()
+    return () => dialog.close()
+  }, [confirm])
+
   // Fresh server data supersedes optimistic taps.
   React.useEffect(() => setOverrides({}), [data])
 
@@ -179,31 +188,9 @@ export function HouseScreen({ data }: { data: HouseData }) {
   const offToday = data.daysOff.find((d) => d.date === data.today)?.name ?? null
   const urgent = data.notices.find((n) => n.urgency !== 'info')
 
-  async function applyConfirm() {
-    if (!confirm) return
-    setBusy(true)
-    const target = confirm
-    setOverrides((o) => ({ ...o, [target.id]: !target.done }))
-    setConfirm(null)
-    let error: unknown = null
-    try {
-      const db = getTodoTwoBrowserClient()
-      const result = target.done
-        ? await db.rpc('uncomplete_task', { p_task_id: target.id })
-        : await db.rpc('complete_task', { p_task_id: target.id, p_has_enough_food: null })
-      error = result.error
-    } catch (caught) {
-      error = caught
-    } finally {
-      setBusy(false)
-    }
-    if (error) {
-      setOverrides((o) => ({ ...o, [target.id]: target.done }))
-      setToast(`Couldn't update "${target.title}". Open it in the app on your phone.`)
-      return
-    }
-    setToast(target.done ? `"${target.title}" moved back to open` : `Nice work! "${target.title}" is done ✓`)
-    router.refresh()
+  function openTask(task: HouseTask) {
+    const override = overrides[task.id]
+    setConfirm({ ...task, status: override === undefined ? task.status : override ? 'completed' : 'assigned' })
   }
 
   function exitToApp() {
@@ -248,6 +235,10 @@ export function HouseScreen({ data }: { data: HouseData }) {
           </div>
         </div>
 
+        <div className="house-controls flex shrink-0 flex-col items-end gap-2">
+          <button type="button" onClick={exitToApp} className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--h-card)] px-4 text-sm font-semibold text-[var(--h-ink)]">
+            <LayoutGrid className="h-4 w-4" aria-hidden /> Back to main app <ArrowRight className="h-4 w-4" aria-hidden />
+          </button>
         {data.weather && (
           <div className="house-card flex shrink-0 items-center gap-5 px-5 py-3 xl:px-6 xl:py-4">
             <div className="flex items-center gap-3">
@@ -256,6 +247,11 @@ export function HouseScreen({ data }: { data: HouseData }) {
                 <div className="text-[44px] font-semibold leading-none tabular-nums">{data.weather.now.temp}°</div>
                 <div className="mt-1 text-sm text-[var(--h-ink-3)]">
                   {data.weather.todayMin}° / {data.weather.todayMax}° · <Wind className="inline h-3.5 w-3.5" aria-hidden /> {data.weather.now.wind} m/s
+                </div>
+                <div className="mt-1 flex gap-2 text-[11px] text-[var(--h-ink-3)]">
+                  <a href="https://www.met.no/" target="_blank" rel="noreferrer" className="underline">MET Norway</a>
+                  <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>
+                  <a href="https://www.yr.no/en/forecast/daily-table/64.25,11.22" target="_blank" rel="noreferrer" className="underline">Open on Yr.no</a>
                 </div>
               </div>
             </div>
@@ -279,6 +275,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
             </div>
           </div>
         )}
+        </div>
       </header>
 
       {urgent && (
@@ -326,7 +323,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
                   <li key={task.id}>
                     <button
                       type="button"
-                      onClick={() => setConfirm({ id: task.id, title: task.title, who: task.who ?? 'the team', done })}
+                      onClick={() => openTask(task)}
                       className={`flex min-h-[50px] [@media(max-height:780px)]:min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 [@media(max-height:780px)]:py-1 text-left text-[17px] transition active:scale-[0.99] ${
                         done ? 'bg-[var(--h-done-bg)] text-[var(--h-ink-3)]' : 'bg-[var(--h-soft)] hover:bg-[var(--h-soft-hover)]'
                       }`}
@@ -361,7 +358,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
           <ul className="min-h-0 overflow-y-auto">
             {data.upForGrabs.map((task) => (
               <li key={task.id}>
-                <button type="button" onClick={() => { sessionStorage.setItem(HOUSE_BYPASS_KEY, '1'); router.push(`${TODOTWO_BASE}/tasks/${task.id}`) }}
+                <button type="button" onClick={() => openTask(task)}
                   className="flex min-h-[44px] w-full items-center justify-between gap-2 border-t border-[var(--h-rule)] py-2 text-left text-sm">
                   <span className="min-w-0 truncate">{task.title}</span>
                   <span className="flex shrink-0 items-center gap-2">{task.who ?? 'Open'}{task.who && <Initial id={task.whoId ?? task.who} name={task.who} />}</span>
@@ -461,9 +458,11 @@ export function HouseScreen({ data }: { data: HouseData }) {
                   ) : (
                     <ul className="text-[15px]">
                       {group.tasks.map((t) => (
-                        <li key={t.id} className="flex justify-between gap-2">
-                          <span className="truncate">{t.title}</span>
-                          <span className="shrink-0 text-[var(--h-ink-3)]">{t.who ?? 'open'}</span>
+                        <li key={t.id}>
+                          <button type="button" className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left" onClick={() => openTask(t)}>
+                            <span className="truncate">{t.title}</span>
+                            <span className="shrink-0 text-[var(--h-ink-3)]">{t.who ?? 'open'}</span>
+                          </button>
                         </li>
                       ))}
                       {group.more > 0 && <li className="text-[var(--h-ink-3)]">+ {group.more} more</li>}
@@ -515,13 +514,6 @@ export function HouseScreen({ data }: { data: HouseData }) {
             <div className="mt-3"><GroceryPanel items={data.groceries} suggestions={data.grocerySuggestions} onToast={setToast} /></div>
           </details>
 
-          <button
-            type="button"
-            onClick={exitToApp}
-            className="flex items-center justify-center gap-2 rounded-xl py-3 text-sm text-[var(--h-ink-3)] hover:text-[var(--h-ink)]"
-          >
-            <LayoutGrid className="h-4 w-4" aria-hidden /> Open the full app <ArrowRight className="h-4 w-4" aria-hidden />
-          </button>
         </aside>
       </div>
 
@@ -534,9 +526,9 @@ export function HouseScreen({ data }: { data: HouseData }) {
             <ul className="flex flex-col gap-2">
               {selectedArea.tasks.map((task) => (
                 <li key={task.id}>
-                  <button type="button" disabled={busy || task.status === 'verified' || task.status === 'awaiting_verification'}
+                  <button type="button"
                     className="house-btn w-full justify-between bg-[var(--h-soft)] text-left disabled:opacity-50"
-                    onClick={() => { setSelectedArea(null); setConfirm({ id: task.id, title: task.title, who: task.who ?? 'the team', done: isDone(task) }) }}>
+                    onClick={() => { setSelectedArea(null); openTask(task) }}>
                     <span>{isDone(task) ? '✓ ' : ''}{task.title}</span>
                     <span className="text-sm text-[var(--h-ink-3)]">{task.who ?? 'Unassigned'}{task.dueAt ? ` · ${timeOf(task.dueAt)}` : ''}</span>
                   </button>
@@ -548,29 +540,21 @@ export function HouseScreen({ data }: { data: HouseData }) {
         </div>
       )}
 
-      {/* Confirm sheet */}
       {confirm && (
-        <div role="dialog" aria-modal="true" aria-label="Confirm task" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6" onClick={() => setConfirm(null)}>
-          <div className="house-card w-full max-w-lg p-7 text-center" onClick={(e) => e.stopPropagation()}>
-            <div className="text-lg text-[var(--h-ink-3)]">{confirm.done ? 'Not finished after all?' : 'Is this done?'}</div>
-            <div className="my-3 text-3xl font-semibold">{confirm.title}</div>
-            <div className="mb-6 text-lg text-[var(--h-ink-2)]">for {confirm.who}</div>
-            <div className="flex gap-3">
-              <button type="button" onClick={() => setConfirm(null)} className="house-btn flex-1 bg-[var(--h-soft)]">
-                <X className="h-6 w-6" aria-hidden /> Cancel
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={applyConfirm}
-                className="house-btn flex-1 bg-[var(--h-accent)] text-white"
-              >
-                {confirm.done ? <Undo2 className="h-6 w-6" aria-hidden /> : <Check className="h-6 w-6" aria-hidden />}
-                {confirm.done ? 'Reopen' : 'Yes, done!'}
-              </button>
-            </div>
+        <dialog ref={taskDialog} aria-label="Task options"
+          className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-transparent p-4 text-inherit backdrop:bg-black/40 open:flex"
+          onCancel={(event) => { if (taskDialog.current?.querySelector('[aria-busy="true"]')) event.preventDefault(); else setConfirm(null) }}>
+          <div className="w-full max-w-2xl" onClick={(event) => event.stopPropagation()}>
+            <HouseTaskActions key={confirm.id} task={confirm} today={data.today} people={data.people}
+              canManage={data.canManageTasks} currentPersonId={data.currentPersonId}
+              onClose={() => setConfirm(null)} onSaved={(message, done) => {
+                if (done !== undefined) setOverrides((previous) => ({ ...previous, [confirm.id]: done }))
+                setConfirm(null)
+                setToast(message)
+                router.refresh()
+              }} />
           </div>
-        </div>
+        </dialog>
       )}
 
       {toast && (

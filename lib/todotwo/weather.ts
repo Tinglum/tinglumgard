@@ -39,7 +39,7 @@ export async function getFarmWeather(): Promise<FarmWeather | null> {
   try {
     const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${FARM_LOCATION.lat}&lon=${FARM_LOCATION.lon}`
     const response = await fetch(url, {
-      headers: { 'User-Agent': 'TodoTwo-farm-house-screen/1.0 github.com/tinglumgard' },
+      headers: { 'User-Agent': 'TodoTwo-house-screen/1.0 https://github.com/Tinglum/tinglumgard' },
       next: { revalidate: 1800 },
     })
     if (!response.ok) return null
@@ -61,6 +61,7 @@ export async function getFarmWeather(): Promise<FarmWeather | null> {
     const nowMs = Date.now()
     const upcoming = series.filter((s) => new Date(s.time).getTime() >= nowMs - 60 * 60 * 1000)
     const hours = upcoming.slice(0, 13).map(toHour)
+    if (!hours.length) return null
 
     const dayKey = (iso: string) =>
       new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' }).format(new Date(iso))
@@ -70,7 +71,8 @@ export async function getFarmWeather(): Promise<FarmWeather | null> {
     const temps = (key: string) =>
       series.filter((s) => dayKey(s.time) === key).map((s) => s.data.instant.details.air_temperature)
 
-    const todayTemps = [...temps(todayKey), ...hours.map((h) => h.temp)]
+    const todayTemps = temps(todayKey)
+    if (!todayTemps.length) todayTemps.push(hours[0].temp)
     const tomorrowTemps = temps(tomorrowKey)
     const tomorrowNoon = series.find(
       (s) => dayKey(s.time) === tomorrowKey && new Date(s.time).getUTCHours() >= 11
