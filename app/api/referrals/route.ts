@@ -207,14 +207,14 @@ export async function GET() {
 
     const { data: ownOrder, error: ownOrderError } = await supabaseAdmin
       .from('orders')
-      .select('id, box_price_nok, deposit_amount, referral_discount_amount, rebate_discount_amount, mangalitsa_preset:mangalitsa_box_presets(price_nok)')
+      .select('id, box_price_nok, bonus_friend_slots, deposit_amount, referral_discount_amount, rebate_discount_amount, mangalitsa_preset:mangalitsa_box_presets(price_nok)')
       .eq('customer_phone', ownerPhone)
       .not('status', 'in', '(draft,cancelled,forfeited)')
       .order('created_at', { ascending: true }).limit(1).maybeSingle();
     if (ownOrderError) throw ownOrderError;
     const orderIds = referrals.map(r => r.order_id).filter(Boolean);
     const paidOrdersResult = orderIds.length
-      ? await supabaseAdmin.from('orders').select('id,status,payments(payment_type,status)').in('id', orderIds)
+      ? await supabaseAdmin.from('orders').select('id,status,mangalitsa_preset:mangalitsa_box_presets(slug),payments(payment_type,status)').in('id', orderIds)
       : { data: [], error: null };
     if (paidOrdersResult.error) throw paidOrdersResult.error;
     const qualifying = qualifyingPigReferrals(referrals, paidOrdersResult.data || []);
@@ -225,8 +225,10 @@ export async function GET() {
         : Number(preset?.price_nok) || Number(ownOrder.deposit_amount) * 2
     )) : 0;
     const perFriend = Math.round(originalBoxPrice * .1);
-    const creditEarned = Math.min(Math.round(originalBoxPrice / 2), qualifying.length * perFriend);
-    const creditUsed = Math.min(creditEarned, qualifying.filter(r => r.credit_applied).length * perFriend);
+    // Farm-granted slots count like paid friends and are already applied to the order.
+    const bonusFriends = Number(ownOrder?.bonus_friend_slots) || 0;
+    const creditEarned = Math.min(Math.round(originalBoxPrice / 2), (qualifying.length + bonusFriends) * perFriend);
+    const creditUsed = Math.min(creditEarned, (qualifying.filter(r => r.credit_applied).length + bonusFriends) * perFriend);
 
     return NextResponse.json({
       hasCode: true,
@@ -240,7 +242,7 @@ export async function GET() {
         currentUses: qualifying.length,
         unusedBonusCount: 0,
       },
-      progress: ownOrder ? { paidFriends: qualifying.length, creditEarned, originalBoxPrice, boxRemainder: Math.max(0, Math.round(originalBoxPrice / 2) - creditEarned) } : null,
+      progress: ownOrder ? { paidFriends: Math.min(5, qualifying.length + bonusFriends), bonusFriends, creditEarned, originalBoxPrice, boxRemainder: Math.max(0, Math.round(originalBoxPrice / 2) - creditEarned) } : null,
       referrals: qualifying.map((r) => ({
         id: r.id,
         name: r.referee_name,
@@ -314,7 +316,7 @@ export async function POST(request: NextRequest) {
 
       const { data: ownPigOrder, error: ownPigOrderError } = await supabaseAdmin
         .from('orders')
-        .select('id, box_price_nok, deposit_amount, referral_discount_amount, rebate_discount_amount, mangalitsa_preset:mangalitsa_box_presets(price_nok)')
+        .select('id, box_price_nok, bonus_friend_slots, deposit_amount, referral_discount_amount, rebate_discount_amount, mangalitsa_preset:mangalitsa_box_presets(price_nok)')
         .in('customer_phone', variants)
         .not('status', 'in', '(draft,cancelled,forfeited,refunded)')
         .order('created_at', { ascending: true })
@@ -335,7 +337,7 @@ export async function POST(request: NextRequest) {
 
       const orderIds = (referrals || []).map((r) => r.order_id).filter(Boolean);
       const paidOrdersResult = orderIds.length
-        ? await supabaseAdmin.from('orders').select('id,status,payments(payment_type,status)').in('id', orderIds)
+        ? await supabaseAdmin.from('orders').select('id,status,mangalitsa_preset:mangalitsa_box_presets(slug),payments(payment_type,status)').in('id', orderIds)
         : { data: [], error: null };
       if (paidOrdersResult.error) throw paidOrdersResult.error;
 
@@ -360,7 +362,9 @@ export async function POST(request: NextRequest) {
           )
         : 0;
       const perFriendBoxBonus = Math.round(originalBoxPrice * 0.1);
-      const boxCreditEarned = Math.min(Math.round(originalBoxPrice / 2), paidFriends * perFriendBoxBonus);
+      const bonusFriends = Number(ownPigOrder?.bonus_friend_slots) || 0;
+      const boxFriends = Math.min(5, qualifying.length + bonusFriends);
+      const boxCreditEarned = Math.min(Math.round(originalBoxPrice / 2), boxFriends * perFriendBoxBonus);
       const boxRemainder = Math.max(0, Math.round(originalBoxPrice / 2) - boxCreditEarned);
 
       return NextResponse.json({
@@ -379,7 +383,8 @@ export async function POST(request: NextRequest) {
         },
         boxProgress: hasPigOrder
           ? {
-              paidFriends,
+              paidFriends: boxFriends,
+              bonusFriends,
               maxFriends: 5,
               perFriendNok: perFriendBoxBonus,
               creditEarnedNok: boxCreditEarned,

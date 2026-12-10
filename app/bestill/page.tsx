@@ -28,7 +28,7 @@ import {
   normalizeExtraQuantity,
 } from '@/lib/extras/fixedQuantities';
 import type { Extra } from '@/lib/types';
-import { pigDeliveries, type PigDelivery } from '@/lib/pig-campaign';
+import { pigDeliveries, pigDepositDiscount, type PigDelivery } from '@/lib/pig-campaign';
 import { rememberPigOffer, rememberPigPickup } from '@/lib/pig-offer-client';
 
 /* ── Category inference for extras filter chips ── */
@@ -1018,10 +1018,12 @@ export default function CheckoutPage() {
   const baseDepositTotal = selectedPrice ? selectedPrice.deposit : 0;
 
   // Apply discount (referral OR rebate - cannot stack)
-  const referralDiscount = referralData ? Math.round(baseDepositTotal * referralData.discountPercentage / 100) : 0;
+  const referralDiscount = referralData ? pigDepositDiscount(baseDepositTotal, referralData.discountPercentage) : 0;
   const rebateDiscount = rebateData?.discountAmount || 0;
   const totalDiscount = referralDiscount || rebateDiscount; // Only one applies
-  const presetDiscount = (price: number) => baseDepositTotal ? Math.round(Math.floor(price * .5) * totalDiscount / baseDepositTotal) : 0;
+  const presetDiscount = (price: number) => referralData?.discountPercentage === 30 || rebateData?.code === 'KUNDEJUL15'
+    ? pigDepositDiscount(Math.round(price / 2), 30)
+    : baseDepositTotal ? Math.round(Math.floor(price * .5) * totalDiscount / baseDepositTotal) : 0;
 
   const remainderDiscount = !referralData && rebateData?.appliesToRemainder ? rebateDiscount : 0;
   const depositDiscount = totalDiscount - remainderDiscount;

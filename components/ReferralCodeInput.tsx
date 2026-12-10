@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Tag, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { pigDepositDiscount } from '@/lib/pig-campaign';
 
 interface ReferralCodeInputProps {
   onCodeApplied: (codeData: {
@@ -61,7 +62,7 @@ export function ReferralCodeInput({
         return;
       }
 
-      const discountAmount = Math.round(depositAmount * (Number(data.discount_percentage) / 100));
+      const discountAmount = pigDepositDiscount(depositAmount, Number(data.discount_percentage));
       const normalizedCode = codeValue.toUpperCase();
 
       setAppliedCode(normalizedCode);
@@ -107,7 +108,7 @@ export function ReferralCodeInput({
                 {t.referrals.codeActivated.replace('{code}', appliedCode)}
               </p>
               <p className="text-sm text-green-700">
-                {t.referrals.youGet20Off.replace('{amount}', Math.round(depositAmount * 0.30).toLocaleString(locale))}
+                {t.referrals.youGet20Off.replace('{amount}', pigDepositDiscount(depositAmount, 30).toLocaleString(locale))}
               </p>
             </div>
           </div>
@@ -128,7 +129,7 @@ export function ReferralCodeInput({
         </label>
       </div>
       <p className="text-sm text-amber-700">
-        {t.referrals.youGet20Off.replace('{amount}', Math.round(depositAmount * 0.30).toLocaleString(locale))}
+        {t.referrals.youGet20Off.replace('{amount}', pigDepositDiscount(depositAmount, 30).toLocaleString(locale))}
       </p>
 
       <div className="flex gap-2">

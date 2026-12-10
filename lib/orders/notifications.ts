@@ -140,7 +140,7 @@ export function buildPigReferralShareBlockHtml(params: {
 <div style="background:#292b24;color:#faf6ed;padding:28px 30px;margin:24px 0 0">
   <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#dfaa8b;margin:0 0 8px">Din personlige delelenke</div>
   <div style="font-family:'Barlow Condensed','Bahnschrift Condensed','DIN Condensed',Arial,sans-serif;font-weight:700;font-size:32px;line-height:1.02;text-transform:uppercase;color:#faf6ed;margin:0 0 10px">GI VENNER 15 % RABATT.<br><span style="color:#dfaa8b">FÅ RESTEN AV BOKSEN DEKKET.</span></div>
-  <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#e6e1d5">Hver nye venn som bestiller via lenken din og betaler forskuddet gir deg <strong>${formatNok(perFriend)} i bonus</strong> (10 % av ordinær bokspris). Med <strong>5 venner</strong> får du <strong>${formatNok(maxCredit)}</strong> – da er hele restbeløpet på selve boksen dekket!</p>
+  <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#e6e1d5">Hver nye venn som bestiller en ordinær boks (utenom Minikasse) via lenken din og betaler forskuddet gir deg <strong>${formatNok(perFriend)} i bonus</strong> (10 % av ordinær bokspris). Med <strong>5 venner</strong> får du <strong>${formatNok(maxCredit)}</strong> – da er hele restbeløpet på selve boksen dekket!</p>
   ${progressLine}
   <div style="font-size:12px;color:#c7c8b8;margin:0 0 10px">Trykk på en knapp for å dele ferdig utfylt melding:</div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
@@ -161,7 +161,7 @@ export async function buildPigOrderEmailVariables(orderId: string) {
     .select(`
       id, order_number, customer_name, customer_email, customer_phone,
       status, ribbe_choice, delivery_type, extra_products,
-      total_amount, deposit_amount, remainder_amount, box_price_nok,
+      total_amount, deposit_amount, remainder_amount, box_price_nok, bonus_friend_slots,
       referral_discount_amount, rebate_discount_amount,
       confirmation_email_sent_at, flagged_for_review, flag_reason,
       mangalitsa_preset:mangalitsa_box_presets(name_no, name_en, target_weight_kg, price_nok),
@@ -183,7 +183,8 @@ export async function buildPigOrderEmailVariables(orderId: string) {
   const perFriendCredit = Math.round(originalBoxPrice * 0.1);
 
   const referralCode = await ensurePigOrderReferralCode(order);
-  let paidFriendsCount = 0;
+  // Farm-granted bonus slots count like paid friends (December 2026 price cut).
+  let paidFriendsCount = Number(order.bonus_friend_slots) || 0;
   if (referralCode) {
     const { data: codeRow } = await supabaseAdmin
       .from('referral_codes')
@@ -199,9 +200,9 @@ export async function buildPigOrderEmailVariables(orderId: string) {
         const refOrderIds = refs.map((r) => r.order_id).filter(Boolean);
         const { data: refOrders } = await supabaseAdmin
           .from('orders')
-          .select('id, status, payments(payment_type, status)')
+          .select('id, status, mangalitsa_preset:mangalitsa_box_presets(slug), payments(payment_type, status)')
           .in('id', refOrderIds);
-        paidFriendsCount = qualifyingPigReferrals(refs as any, (refOrders || []) as any).length;
+        paidFriendsCount = Math.min(5, paidFriendsCount + qualifyingPigReferrals(refs as any, (refOrders || []) as any).length);
       }
     }
   }

@@ -65,6 +65,7 @@ interface AmbassadorProgress {
 
 interface BoxProgress {
   paidFriends: number;
+  bonusFriends?: number;
   maxFriends: number;
   perFriendNok: number;
   creditEarnedNok: number;
@@ -760,6 +761,11 @@ export default function ShareHubPage() {
                   ? ` (+${boxProgress.perFriendNok.toLocaleString('nb-NO')} kr i bonus per ny venn).`
                   : '.'}
               </p>
+              {(boxProgress.bonusFriends ?? 0) > 0 && (
+                <p className="mt-1 text-xs text-[#66675a]">
+                  Inkludert {boxProgress.bonusFriends} vennebonus i gave fra gården.
+                </p>
+              )}
             </div>
           )}
         </div>

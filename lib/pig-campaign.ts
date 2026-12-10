@@ -16,11 +16,17 @@ export function isPigAmbassadorCode(code?: string | null) {
 export function pigOfferPrice(price: number, friends = 0) {
   if (!Number.isFinite(price) || price <= 0 || !Number.isInteger(friends) || friends < 0 || friends > 5) throw new Error('Invalid box price or friend count');
   const originalDeposit = Math.round(price / 2);
-  const discount = Math.round(originalDeposit * .3);
+  const discount = price - Math.floor(price * 85 / 1000) * 10;
   const deposit = originalDeposit - discount;
   const baseRemainder = price - originalDeposit;
   const credit = Math.min(baseRemainder, Math.round(price * .1) * friends);
   return { deposit, discount, credit, remainder: baseRemainder - credit, total: price - discount - credit };
+}
+
+// The 15% box offer is represented as 30% off its original half-price deposit.
+// Keep quotes and checkout aligned, including the extra rounding discount.
+export function pigDepositDiscount(deposit: number, percentage: number) {
+  return percentage === 30 ? pigOfferPrice(deposit * 2).discount : Math.round(deposit * percentage / 100);
 }
 
 export function pigShareUrl(code: string) {
@@ -84,9 +90,12 @@ export function recommendedPigDelivery(contact: { county?: string; postal?: stri
 }
 
 export type PaidReferral = { id: string; referee_phone?: string; referee_email?: string; credit_applied?: boolean; order_id: string; created_at?: string };
-export type ReferralOrder = { id: string; status: string; payments?: { payment_type: string; status: string }[] };
+export type ReferralOrder = { id: string; status: string; mangalitsa_preset?: { slug?: string } | { slug?: string }[] | null; payments?: { payment_type: string; status: string }[] };
 export function qualifyingPigReferrals<T extends PaidReferral>(referrals: T[], orders: ReferralOrder[]) {
-  const paid = new Set(orders.filter(o => !['draft', 'cancelled', 'forfeited', 'refunded'].includes(o.status) && o.payments?.some(p => p.payment_type === 'deposit' && p.status === 'completed')).map(o => o.id));
+  const paid = new Set(orders.filter(o => {
+    const preset = Array.isArray(o.mangalitsa_preset) ? o.mangalitsa_preset[0] : o.mangalitsa_preset;
+    return preset?.slug !== PIG_MINI_BOX_SLUG && !['draft', 'cancelled', 'forfeited', 'refunded'].includes(o.status) && o.payments?.some(p => p.payment_type === 'deposit' && p.status === 'completed');
+  }).map(o => o.id));
   const phones = new Set<string>(), emails = new Set<string>();
   return [...referrals].sort((a,b) => String(a.created_at).localeCompare(String(b.created_at))).filter(r => {
     if (!paid.has(r.order_id)) return false;

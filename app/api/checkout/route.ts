@@ -6,7 +6,7 @@ import { logError } from '@/lib/logger';
 import { getFixedExtraQuantityForSlug } from '@/lib/extras/fixedQuantities';
 import { createOrderAccessToken } from '@/lib/auth/order-access';
 import { VIPPS_PENDING_EMAIL } from '@/lib/constants';
-import { isPigAmbassadorCode, PIG_AMBASSADOR_REWARD_NOK, PIG_CAMPAIGN_CODE } from '@/lib/pig-campaign';
+import { isPigAmbassadorCode, PIG_AMBASSADOR_REWARD_NOK, PIG_CAMPAIGN_CODE, PIG_MINI_BOX_SLUG, pigDepositDiscount } from '@/lib/pig-campaign';
 import { validatePigCampaignOffer } from '@/lib/pig-campaign-server';
 import { isRemainderRebate } from '@/lib/rebate-codes';
 export const dynamic = 'force-dynamic';
@@ -274,7 +274,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
       if (benefit) {
-        autoBenefitDiscount = Math.round(baseDepositAmount * (Number(benefit.discount_percent) / 100));
+        autoBenefitDiscount = pigDepositDiscount(baseDepositAmount, Number(benefit.discount_percent));
         autoBenefitId = benefit.id;
         autoBenefitSource = benefit.granted_by_order_type;
       }
@@ -299,13 +299,13 @@ export async function POST(request: NextRequest) {
       const {data: validation,error: validationError} = await supabaseAdmin.rpc('validate_referral_code',{p_code:normalizedReferralCode,p_phone:customerPhone||'',p_email:customerEmail||''});
       if (validationError || !validation?.valid) return NextResponse.json({error:validation?.error || 'Kunne ikke kontrollere vennerabatten'},{status:400});
       if (isAmbassadorReferral) {
-        referralDiscountAmount = Math.round(baseDepositAmount * .30);
+        referralDiscountAmount = pigDepositDiscount(baseDepositAmount, 30);
         resolvedReferrerPhone = referralCodeRecord.owner_phone;
         referrerCreditAmount = PIG_AMBASSADOR_REWARD_NOK;
       } else {
         const {data: referrerOrder,error: referrerError} = await supabaseAdmin.from('orders').select('deposit_amount,referral_discount_amount,rebate_discount_amount,status').eq('id',referralCodeRecord.order_id).maybeSingle();
         if (referrerError || !referrerOrder || ['draft','cancelled','forfeited'].includes(referrerOrder.status)) return NextResponse.json({error:'Vennelenken er ikke klar ennå'},{status:400});
-        referralDiscountAmount = Math.round(baseDepositAmount * .30);
+        referralDiscountAmount = pigDepositDiscount(baseDepositAmount, 30);
         resolvedReferrerPhone = referralCodeRecord.owner_phone;
         const originalReferrerDeposit = Number(referrerOrder.deposit_amount) + Math.max(Number(referrerOrder.referral_discount_amount)||0,Number(referrerOrder.rebate_discount_amount)||0);
         referrerCreditAmount = Math.round(originalReferrerDeposit * .20);
@@ -339,7 +339,7 @@ export async function POST(request: NextRequest) {
       }
       if (rebateRecord && usable) {
         if (rebateRecord.discount_type === 'percentage') {
-          rebateDiscountAmount = Math.round(baseDepositAmount * (Number(rebateRecord.discount_value) / 100));
+          rebateDiscountAmount = pigDepositDiscount(baseDepositAmount, Number(rebateRecord.discount_value));
         } else {
           rebateDiscountAmount = Math.round(Number(rebateRecord.discount_value));
         }
@@ -434,7 +434,7 @@ export async function POST(request: NextRequest) {
 
         if (codeRecord) {
           // Calculate credit for referrer (20% of original deposit before discount)
-          const creditAmount = referrerCreditAmount;
+          const creditAmount = mangalitsaPresetData.slug === PIG_MINI_BOX_SLUG ? 0 : referrerCreditAmount;
 
           // Create referral tracking
           await supabaseAdmin

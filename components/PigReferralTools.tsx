@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { pigShareLinks } from '@/lib/pig-campaign';
 
-type Progress = { paidFriends: number; creditEarned: number; boxRemainder: number; originalBoxPrice: number };
+type Progress = { paidFriends: number; bonusFriends?: number; creditEarned: number; boxRemainder: number; originalBoxPrice: number };
 
 export function PigReferralTools({ code }: { code: string }) {
   const { lang } = useLanguage();
@@ -46,9 +46,10 @@ export function PigReferralTools({ code }: { code: string }) {
   }
   return <section aria-label={no ? 'Del med venner' : 'Share with friends'} className="rounded-xl border border-[#d5cebf] bg-[#faf6ed] p-5 text-[#292b24]">
     <h2 className="text-xl font-semibold">{no ? 'Gi 15 %. Få resten av boksen dekket.' : 'Give 15%. Earn credit towards your box.'}</h2>
-    <p className="mt-2 text-sm leading-relaxed">{no ? 'Vennene dine får 15 % rabatt via lenken din. Hver ny venn som bestiller en boks og betaler forskuddet, gir deg 10 % av din ordinære bokspris i bonus. Fem venner kan dekke resten av selve boksen.' : 'Friends get 15% off through your link. Each new friend who orders a box and pays the deposit earns you 10% of your original box price in credit. Five friends can cover the remaining box balance.'}</p>
+    <p className="mt-2 text-sm leading-relaxed">{no ? 'Vennene dine får 15 % rabatt via lenken din. Hver ny venn som bestiller en ordinær boks (utenom Minikasse) og betaler forskuddet, gir deg 10 % av din ordinære bokspris i bonus. Fem venner kan dekke resten av selve boksen.' : 'Friends get 15% off through your link. Each new friend who orders a full box (excluding Mini Box) and pays the deposit earns you 10% of your original box price in credit. Five friends can cover the remaining box balance.'}</p>
     {progress && <div className="my-5" aria-live="polite">
       <p className="font-semibold">{no ? `${progress.paidFriends} av 5 venner` : `${progress.paidFriends} of 5 friends`}</p>
+      {(progress.bonusFriends ?? 0) > 0 && <p className="text-xs">{no ? `Inkludert ${progress.bonusFriends} vennebonus i gave fra gården.` : `Includes ${progress.bonusFriends} friend bonus as a gift from the farm.`}</p>}
       <div className="my-2 h-3 w-full bg-[#d5cebf]" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={progress.paidFriends} aria-label={no ? 'Venner med betalt forskudd' : 'Friends with paid deposits'}><div className="h-full bg-[#b53e2d]" style={{width:`${Math.max(0,Math.min(5,progress.paidFriends))*20}%`}} /></div>
       <p className="text-sm">{no ? 'Opptjent bonus: ' : 'Credit earned: '}<strong>{money(progress.creditEarned)}</strong></p>
       <p className="text-sm">{no ? 'Rest for boksen etter opptjent bonus: ' : 'Box balance after earned credit: '}<strong>{money(progress.boxRemainder)}</strong></p>

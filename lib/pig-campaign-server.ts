@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase/server';
-import { PIG_CAMPAIGN_CODE } from '@/lib/pig-campaign';
+import { PIG_CAMPAIGN_CODE, pigDepositDiscount } from '@/lib/pig-campaign';
 
 // Both the public quote and authoritative checkout use the same offer rules.
 // Failed/abandoned checkouts do not consume the customer's offer.
@@ -21,5 +21,5 @@ export async function validatePigCampaignOffer(input: { depositAmount: number; c
       if(order && order.status!=='cancelled' && order.payments?.some((p:any)=>p.payment_type==='deposit'&&p.status==='completed')) return {valid:false,error:'Du har allerede brukt kunderabatten på en betalt bestilling'};
     }
   }
-  return {valid:true,code_id:code.id,discount_value:30,discount_amount:Math.round(input.depositAmount*.3),description:code.description};
+  return {valid:true,code_id:code.id,discount_value:30,discount_amount:pigDepositDiscount(input.depositAmount,30),description:code.description};
 }
