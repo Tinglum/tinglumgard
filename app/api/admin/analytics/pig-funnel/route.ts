@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth/session';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import { summarizePigSources } from '@/lib/orders/campaign-attribution';
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
   const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 
   // ── Funnel step 1 & 2: unique customers per event type ──
-  const [browseRes, checkoutRes, ordersRes, paymentsRes] = await Promise.all([
+  const [browseRes, checkoutRes, ordersRes, paymentsRes, sourcesRes] = await Promise.all([
     supabaseAdmin
       .from('page_events')
       .select('customer_id')
@@ -29,16 +30,22 @@ export async function GET(req: NextRequest) {
       .gte('created_at', cutoff),
     supabaseAdmin
       .from('orders')
-      .select('id, customer_email, status, created_at')
+      .select('id, order_number, customer_name, customer_email, status, created_at, campaign_attribution, payments(payment_type,status)')
       .gte('created_at', cutoff)
-      .not('status', 'in', '("cancelled","forfeited")'),
+      .not('status', 'in', '("cancelled","forfeited","refunded")')
+      .order('created_at', { ascending: false }),
     supabaseAdmin
       .from('payments')
       .select('order_id, payment_type, status, created_at')
       .eq('payment_type', 'deposit')
       .eq('status', 'completed')
       .gte('created_at', cutoff),
+    supabaseAdmin.from('page_events').select('metadata').eq('event_type', 'site_visit').gte('created_at', cutoff),
   ]);
+
+  if (ordersRes.error || sourcesRes.error) {
+    return NextResponse.json({ error: 'Could not load campaign attribution' }, { status: 500 });
+  }
 
   const uniqueSet = (rows: Array<{ customer_id: string | null }>) =>
     new Set(rows.filter((r) => r.customer_id).map((r) => r.customer_id as string));
@@ -102,6 +109,7 @@ export async function GET(req: NextRequest) {
     }));
 
   return NextResponse.json({
+    ...summarizePigSources(ordersData, sourcesRes.data || []),
     period: days,
     funnel: {
       browse: browseCustomers.size,

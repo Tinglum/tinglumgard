@@ -9,6 +9,7 @@ import { VIPPS_PENDING_EMAIL } from '@/lib/constants';
 import { isPigAmbassadorCode, PIG_AMBASSADOR_REWARD_NOK, PIG_CAMPAIGN_CODE, PIG_MINI_BOX_SLUG, pigDepositDiscount } from '@/lib/pig-campaign';
 import { validatePigCampaignOffer } from '@/lib/pig-campaign-server';
 import { isRemainderRebate } from '@/lib/rebate-codes';
+import { normalizePigAttribution, parsePigAttributionCookie, PIG_ATTRIBUTION_COOKIE } from '@/lib/pig-attribution';
 export const dynamic = 'force-dynamic';
 
 interface ExtraProduct {
@@ -17,6 +18,7 @@ interface ExtraProduct {
 }
 
 interface CheckoutRequest {
+  campaignAttribution?: unknown;
   mangalitsaPresetId?: string;
   ribbeChoice: 'tynnribbe' | 'familieribbe' | 'porchetta' | 'butchers_choice';
   extraProducts?: ExtraProduct[];
@@ -122,6 +124,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const body: CheckoutRequest = await request.json();
+    // Vipps OAuth forwards the snapshot in pendingOrder; direct checkout can use the cookie.
+    const campaignAttribution = normalizePigAttribution(body.campaignAttribution)
+      || parsePigAttributionCookie(request.cookies.get(PIG_ATTRIBUTION_COOKIE)?.value);
     const { mangalitsaPresetId, ribbeChoice, extraProducts, deliveryType, freshDelivery, notes, customerName, customerEmail, customerPhone, referralCode: rawReferralCode, rebateCode: rawRebateCode } = body;
     const referralCode = typeof rawReferralCode==='string' ? rawReferralCode.trim().toUpperCase() : undefined;
     const rebateCode = typeof rawRebateCode==='string' ? rawRebateCode.trim().toUpperCase() : undefined;
@@ -377,6 +382,7 @@ export async function POST(request: NextRequest) {
         remainder_amount: remainderAmount,
         total_amount: totalAmount,
         box_price_nok: basePrice,
+        campaign_attribution: campaignAttribution,
         customer_name: customerName || 'Vipps kunde',
         customer_email: customerEmail || VIPPS_PENDING_EMAIL,
         customer_phone: customerPhone || null,

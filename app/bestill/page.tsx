@@ -30,6 +30,7 @@ import {
 import type { Extra } from '@/lib/types';
 import { pigDeliveries, pigDepositDiscount, type PigDelivery } from '@/lib/pig-campaign';
 import { rememberPigOffer, rememberPigPickup } from '@/lib/pig-offer-client';
+import { rememberPigAttribution } from '@/lib/pig-attribution';
 
 /* ── Category inference for extras filter chips ── */
 const EXTRAS_FILTER_CHIPS = [
@@ -939,6 +940,7 @@ export default function CheckoutPage() {
       }
 
       const orderDetails = {
+        campaignAttribution: rememberPigAttribution(searchParams.toString()),
         mangalitsaPresetId: mangalitsaPreset.id,
         ribbeChoice,
         extraProducts: extrasWithQuantities,

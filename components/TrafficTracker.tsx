@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { rememberPigAttribution } from '@/lib/pig-attribution';
 
 const SKIP_PREFIXES = ['/admin', '/todotwo', '/quest', '/bnimsp', '/bnitrening'];
 
@@ -66,12 +67,13 @@ export function TrafficTracker() {
 
     try {
       const params = new URLSearchParams(window.location.search);
+      const attribution = rememberPigAttribution(window.location.search);
       const rawReferrer = (document.referrer || '').slice(0, 500);
       const referrerHost = extractExternalHost(rawReferrer);
-      const source = classifySource(params, referrerHost);
-      const utmSource = params.get('utm_source')?.trim() || null;
-      const utmMedium = params.get('utm_medium')?.trim() || null;
-      const utmCampaign = params.get('utm_campaign')?.trim() || null;
+      const source = attribution?.utm_source || classifySource(params, referrerHost);
+      const utmSource = attribution?.utm_source || null;
+      const utmMedium = attribution?.utm_medium || null;
+      const utmCampaign = attribution?.utm_campaign || null;
       const rebate = params.get('rebate')?.trim() || null;
       const ref = params.get('ref')?.trim() || null;
 
@@ -79,7 +81,7 @@ export function TrafficTracker() {
       const sessionRecordedKey = 'tg_traffic_entry_recorded';
       const signatureKey = `tg_traffic_sig_${source}_${rebate || ''}_${ref || ''}_${utmCampaign || ''}`;
       const hasRecordedEntry = Boolean(sessionStorage.getItem(sessionRecordedKey));
-      const isNewExternalAttribution = Boolean(referrerHost || utmSource || rebate || ref);
+      const isNewExternalAttribution = Boolean(referrerHost || params.get('utm_source') || rebate || ref);
 
       if (hasRecordedEntry && !isNewExternalAttribution) {
         return;

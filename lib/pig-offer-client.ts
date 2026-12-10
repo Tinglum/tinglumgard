@@ -1,4 +1,5 @@
 import { pigDeliveries, type PigDelivery } from './pig-campaign';
+import { PIG_ATTRIBUTION_KEYS, rememberPigAttribution } from './pig-attribution';
 
 const cookieName = 'pig_order_choice';
 const codePattern = /^[a-z0-9_-]{1,64}$/i;
@@ -26,6 +27,11 @@ export function rememberPigOffer(search: string) {
   try {
     document.cookie = `${cookieName}=${encodeURIComponent(choice.toString())}; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
   } catch { /* Keep carrying choices in the URL. */ }
+  const attribution = rememberPigAttribution(search);
+  if (attribution) for (const key of PIG_ATTRIBUTION_KEYS) {
+    const value = attribution[key];
+    if (value) choice.set(key, value);
+  }
   return choice;
 }
 

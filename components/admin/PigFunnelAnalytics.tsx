@@ -5,6 +5,8 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { ChevronRight, RefreshCw, MessageSquare } from 'lucide-react';
 
 interface FunnelData {
+  shared_links?: Array<{ source: string; label: string; visits: number; orders: number; paid: number }>;
+  attributed_orders?: Array<{ id: string; orderNumber: string; customerName: string | null; sourceLabel: string; source: string; paid: boolean; status: string }>;
   period: number;
   funnel: {
     browse: number;
@@ -35,6 +37,7 @@ export function PigFunnelAnalytics() {
   const [period, setPeriod] = useState<Period>(30);
   const [data, setData] = useState<FunnelData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     load(period);
@@ -42,13 +45,13 @@ export function PigFunnelAnalytics() {
 
   async function load(days: Period) {
     setLoading(true);
+    setError(false);
     try {
       const res = await fetch(`/api/admin/analytics/pig-funnel?days=${days}`);
-      if (res.ok) {
-        setData(await res.json());
-      }
+      if (!res.ok) throw new Error('Could not load analytics');
+      setData(await res.json());
     } catch {
-      // non-critical
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -103,7 +106,7 @@ export function PigFunnelAnalytics() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
         <div>
           <h2 className="text-2xl font-light tracking-tight text-neutral-900">{copy.title}</h2>
           <p className="text-sm text-neutral-500 mt-1">{copy.subtitle}</p>
@@ -135,6 +138,8 @@ export function PigFunnelAnalytics() {
           </button>
         </div>
       </div>
+
+      {error && <p role="alert" className="text-sm text-red-700">{lang === 'no' ? 'Kunne ikke hente tallene. Prøv Oppdater.' : 'Could not load the figures. Try Refresh.'}</p>}
 
       {/* Funnel */}
       <div className="bg-white border border-neutral-200 rounded-xl p-6">
@@ -182,6 +187,34 @@ export function PigFunnelAnalytics() {
           </div>
         )}
       </div>
+
+      {!loading && !error && data?.shared_links && <section className="bg-white border border-neutral-200 rounded-xl overflow-hidden" aria-labelledby="shared-links-heading">
+        <div className="px-6 py-4 border-b border-neutral-100">
+          <h3 id="shared-links-heading" className="text-lg font-medium text-neutral-900">{lang === 'no' ? 'Delte lenker' : 'Shared links'}</h3>
+          <p className="mt-1 text-sm text-neutral-500">{lang === 'no' ? 'Se hvem som delte lenken, hvem som bestilte og hvem som betalte forskuddet. Eldre ordre uten registrert kilde er ikke fordelt.' : 'See who shared, who ordered and who paid the deposit. Older orders without a saved source are not assigned.'}</p>
+        </div>
+        <div className="overflow-x-auto"><table className="w-full text-sm">
+          <thead><tr className="border-b border-neutral-100 text-left text-xs text-neutral-500">
+            <th scope="col" className="px-6 py-3">{lang === 'no' ? 'Delt av / kilde' : 'Shared by / source'}</th>
+            <th scope="col" className="px-4 py-3">{lang === 'no' ? 'Besøk' : 'Visits'}</th>
+            <th scope="col" className="px-4 py-3">{lang === 'no' ? 'Ordre' : 'Orders'}</th>
+            <th scope="col" className="px-4 py-3">{lang === 'no' ? 'Betalt forskudd' : 'Deposit paid'}</th>
+          </tr></thead>
+          <tbody className="divide-y divide-neutral-100">{data.shared_links.map(row => <tr key={row.source}>
+            <th scope="row" className="px-6 py-3 text-left font-medium text-neutral-800">{row.label}<span className="block text-xs font-normal text-neutral-500 break-all">{row.source}</span></th>
+            <td className="px-4 py-3 tabular-nums">{row.visits}</td><td className="px-4 py-3 tabular-nums">{row.orders}</td><td className="px-4 py-3 tabular-nums">{row.paid}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <div className="px-6 py-4 border-t border-neutral-100">
+          <h4 className="text-sm font-medium mb-3">{lang === 'no' ? 'Bestillinger fra lenkene' : 'Orders from shared links'}</h4>
+          {!data.attributed_orders?.length ? <p className="text-sm text-neutral-500">{lang === 'no' ? 'Ingen bestillinger med registrert kilde i perioden ennå.' : 'No orders with a saved source in this period yet.'}</p>
+            : <ul className="divide-y divide-neutral-100">{data.attributed_orders.map(order => <li key={order.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+              <div><span className="font-medium">{order.orderNumber}</span><span className="block text-neutral-600">{order.customerName || (lang === 'no' ? 'Navn ikke oppgitt' : 'Name not provided')}</span><span className="block text-xs text-neutral-500">{lang === 'no' ? 'Via' : 'Via'} {order.sourceLabel}</span></div>
+              <span className={order.paid ? 'text-green-800' : 'text-neutral-500'}>{order.paid ? (lang === 'no' ? 'Forskudd betalt' : 'Deposit paid') : (lang === 'no' ? 'Ikke betalt' : 'Not paid')}</span>
+            </li>)}</ul>}
+          <p className="mt-3 text-xs text-neutral-500">{lang === 'no' ? 'Minikasse telles som salg her, men gir ikke vennebonus.' : 'Mini Box purchases count as sales here, but do not earn friend credit.'}</p>
+        </div>
+      </section>}
 
       {/* Warm leads */}
       <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
