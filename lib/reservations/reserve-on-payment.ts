@@ -25,24 +25,13 @@ export async function reservePigBoxOnPayment(order: any): Promise<void> {
   )
   if (boxKg <= 0) return
 
-  const { data: inv, error: invErr } = await supabaseAdmin
-    .from('inventory')
-    .select('id, kg_remaining')
-    .eq('active', true)
-    .maybeSingle()
-  if (invErr) throw invErr
-  if (!inv) throw new Error('No active pig inventory to reserve against')
-
-  const { data: locked, error } = await supabaseAdmin
-    .from('inventory')
-    .update({ kg_remaining: Number(inv.kg_remaining) - boxKg })
-    .eq('id', inv.id)
-    .gte('kg_remaining', boxKg) // only succeeds if stock still covers the box
-    .select('id')
+  // Lock the order and deduct stock in one transaction. A retry after the
+  // reservation but before the status update must not reserve the box twice.
+  const { error } = await supabaseAdmin.rpc('reserve_paid_pig_box', {
+    p_order_id: order.id,
+    p_box_kg: boxKg,
+  })
   if (error) throw error
-  if (!locked || locked.length === 0) {
-    throw new Error(`Sold out: cannot reserve ${boxKg}kg for order ${order.order_number || order.id}`)
-  }
 }
 
 /** Reserve hen/rooster stock across a chicken order's hatches. Throws if it can't. */

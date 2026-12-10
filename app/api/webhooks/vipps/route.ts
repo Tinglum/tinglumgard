@@ -553,38 +553,53 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Idempotency guard: payment already completed — return immediately with no side effects.
-    // Side effects (finalizeConfirmedEggOrder, order status updates, emails) must only run
-    // on the first successful processing path, never on duplicate webhook deliveries.
+    // A completed pig deposit can still have a draft order if processing stopped
+    // after the payment update. Resume it; stock reservation is idempotent.
+    let resumingDeposit = false;
     if (resolvedPayment.status === 'completed') {
-      logInfo('Payment already completed, skipping duplicate webhook', { paymentId: resolvedPayment.id });
-      return NextResponse.json({ received: true, duplicate: true });
+      if (resolvedPayment.payment_type === 'deposit' && !isEggPayment && !isChickenPayment) {
+        const { data: pendingOrder, error: pendingOrderError } = await supabaseAdmin
+          .from('orders')
+          .select('id')
+          .eq('id', resolvedPayment.order_id)
+          .eq('status', 'draft')
+          .maybeSingle();
+        if (pendingOrderError) throw pendingOrderError;
+        resumingDeposit = Boolean(pendingOrder);
+      }
+      if (!resumingDeposit) {
+        logInfo('Payment already completed, skipping duplicate webhook', { paymentId: resolvedPayment.id });
+        return NextResponse.json({ received: true, duplicate: true });
+      }
+      logWarning('Deposit already completed but order still unpaid; resuming order processing', { paymentId: resolvedPayment.id });
     }
 
-    // Mark payment as completed with timestamp
-    const paymentTable = isChickenPayment ? "chicken_payments" : isEggPayment ? "egg_payments" : "payments";
-    const { data: updatedRows, error: updErr } = await supabaseAdmin
-      .from(paymentTable)
-      .update({
-        status: "completed",
-        paid_at: new Date().toISOString()
-      })
-      .eq("id", resolvedPayment.id)
-      .eq("status", "pending")
-      .select("id");
+    if (!resumingDeposit) {
+      // Mark payment as completed with timestamp
+      const paymentTable = isChickenPayment ? "chicken_payments" : isEggPayment ? "egg_payments" : "payments";
+      const { data: updatedRows, error: updErr } = await supabaseAdmin
+        .from(paymentTable)
+        .update({
+          status: "completed",
+          paid_at: new Date().toISOString()
+        })
+        .eq("id", resolvedPayment.id)
+        .eq("status", "pending")
+        .select("id");
 
-    if (updErr) {
-      logError('vipps-webhook-payment-update-failed', updErr);
-      throw updErr;
+      if (updErr) {
+        logError('vipps-webhook-payment-update-failed', updErr);
+        throw updErr;
+      }
+
+      // Race condition guard: if no rows were updated, another webhook already processed this payment
+      if (!updatedRows || updatedRows.length === 0) {
+        logInfo('Payment was already processed by another webhook call, skipping', { paymentId: resolvedPayment.id });
+        return NextResponse.json({ received: true, duplicate: true });
+      }
+
+      logInfo('Payment marked as completed with timestamp');
     }
-
-    // Race condition guard: if no rows were updated, another webhook already processed this payment
-    if (!updatedRows || updatedRows.length === 0) {
-      logInfo('Payment was already processed by another webhook call, skipping', { paymentId: resolvedPayment.id });
-      return NextResponse.json({ received: true, duplicate: true });
-    }
-
-    logInfo('Payment marked as completed with timestamp');
 
     // Fetch the order details for email notification
     let order: any = null;
@@ -720,7 +735,8 @@ export async function POST(request: NextRequest) {
       // (order is guaranteed non-null here — see the bare refetch after the joined select)
       const depositAmount = Number(isChickenPayment ? (order?.deposit_amount_nok || 0) : (order?.deposit_amount || 0));
       const totalAmount = Number(isChickenPayment ? (order?.total_amount_nok || 0) : (order?.total_amount || 0));
-      const remainderAmount = Number(isEggPayment ? (order?.remainder_amount || 0) : (order?.remainder_amount_nok || 0));
+      // Pig and egg orders store remainder_amount; only chicken orders use remainder_amount_nok.
+      const remainderAmount = Number(isChickenPayment ? (order?.remainder_amount_nok || 0) : (order?.remainder_amount || 0));
       const newStatus = isEggPayment
         ? getEggDepositStatus(order)
         : (remainderAmount <= 0 || (depositAmount > 0 && totalAmount > 0 && depositAmount >= totalAmount)) ? 'fully_paid' : 'deposit_paid';
