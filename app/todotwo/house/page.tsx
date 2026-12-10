@@ -14,6 +14,8 @@ import {
 } from '@/lib/todotwo/queries'
 import { TODOTWO_BASE } from '@/lib/todotwo/routes'
 import { addFarmDays, farmToday } from '@/lib/todotwo/time'
+import { farmWeek } from '@/lib/todotwo/domain/weekly-projects'
+import { isOutstanding } from '@/lib/todotwo/domain/task-status'
 import { getFarmWeather } from '@/lib/todotwo/weather'
 
 export const dynamic = 'force-dynamic'
@@ -27,7 +29,7 @@ export const metadata: Metadata = { title: 'House screen' }
  */
 const AREAS: { label: string; keys: string[] }[] = [
   { label: 'Goats and rabbits', keys: ['goat', 'rabbit'] },
-  { label: 'Chickens, ducks and pigs', keys: ['chicken', 'duck', 'pig'] },
+  { label: 'Poultry + pigs', keys: ['chicken', 'duck', 'pig'] },
   { label: 'Breakfast', keys: ['breakfast'] },
   { label: 'Dinner', keys: ['dinner'] },
   { label: 'Kitchen', keys: ['kitchen'] },
@@ -62,7 +64,7 @@ export default async function HouseScreenPage() {
   const [todayData, roster, upcoming, groceries, announcements, daysOff, stays, weather] = await Promise.all([
     safe(getToday(principal.person.id, today), null),
     safe(getRosterForDate(today), []),
-    safe(getUpcoming(3, today), []),
+    safe(getUpcoming(7, today), null),
     safe(getGroceryList(), { project: null, tasks: [], suggestions: [] }),
     safe(getAnnouncements(principal.person.id), []),
     safe(getDaysOffSchedule(7, today), []),
@@ -75,25 +77,22 @@ export default async function HouseScreenPage() {
     s.preferred_name?.trim() || s.full_name.split(' ')[0]
   const soon = addFarmDays(today, 7)
 
-  // This week's shared jobs: weekly series plus the farm project list.
-  const weeklyRows = todayData ? [...todayData.weeklyTasks, ...todayData.projects] : []
-  const weeklyIds = new Set(weeklyRows.map((t) => t.id))
-  const weekly = weeklyRows
-    .filter((t) => t.status !== 'cancelled')
-    .map((t) => ({
-      id: t.id,
-      title: t.title,
-      status: t.status,
-      who: firstName(t.assignee),
-      whoId: t.assignee?.id ?? null,
-      dueDate: t.due_date,
-    }))
+  // Only this week's recurring occurrences count towards weekly progress.
+  const week = farmWeek(today)
+  const taskSummary = (t: TaskRow): HouseData['weekly'][number] => ({
+    id: t.id, title: t.title, status: t.status,
+    who: firstName(t.assignee), whoId: t.assignee?.id ?? null, dueDate: t.due_date,
+  })
+  const weekly = (todayData?.weeklyTasks ?? [])
+    .filter((t) => t.status !== 'cancelled' && t.due_date && t.due_date >= week.start && t.due_date <= week.end)
+    .map(taskSummary)
+  const upForGrabs = (todayData?.projects ?? []).filter((t) => isOutstanding(t.status)).map(taskSummary)
 
   // Today's daily jobs, bucketed into the everyday areas.
   const areas = AREAS.map((a) => ({ label: a.label, tasks: [] as HouseData['areas'][number]['tasks'] }))
   for (const entry of roster) {
     for (const task of entry.tasks) {
-      if (weeklyIds.has(task.id) || task.status === 'cancelled') continue
+      if (task.status === 'cancelled') continue
       const title = task.title.toLowerCase()
       const index = AREAS.findIndex((a) => a.keys.some((k) => title.includes(k)))
       areas[index === -1 ? AREAS.findIndex((a) => a.label === 'General') : index].tasks.push({
@@ -110,8 +109,9 @@ export default async function HouseScreenPage() {
   const data: HouseData = {
     today,
     weekly,
+    upForGrabs,
     areas,
-    upcoming: upcoming.map((group) => ({
+    upcoming: (upcoming ?? []).slice(0, 3).map((group) => ({
       date: group.date,
       tasks: group.tasks.slice(0, 6).map((t) => ({
         id: t.id,
@@ -133,9 +133,15 @@ export default async function HouseScreenPage() {
         author: a.authorName,
         publishedAt: a.publishedAt as string,
       })),
-    daysOff: daysOff.map((d) => ({ date: d.date, name: d.off?.name ?? null })),
+    daysOff: daysOff.map((d) => {
+      // A rota break is not a promise of a day off: check actual assignments.
+      const hasTasks = d.date === today
+        ? roster.some((entry) => entry.personId === d.off?.id && entry.tasks.some((task) => task.status !== 'cancelled'))
+        : upcoming?.find((group) => group.date === d.date)?.tasks.some((task) => task.assignee?.id === d.off?.id)
+      return { date: d.date, name: d.off && hasTasks === false ? d.off.name : null }
+    }),
     arrivals: stays.upcoming
-      .filter((s) => s.arrival_date <= soon)
+      .filter((s) => s.arrival_date >= today && s.arrival_date <= soon)
       .map((s) => ({ name: nameOf(s), date: s.arrival_date })),
     departures: stays.current
       .filter((s) => s.departure_date && s.departure_date <= soon)

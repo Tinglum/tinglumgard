@@ -1,3 +1,4 @@
+import { deriveStayStatus } from '@/lib/todotwo/domain/stays'
 import { getTodoTwoClient } from '@/lib/todotwo/db'
 import { farmWeek, weeklyProjectSeries } from '@/lib/todotwo/domain/weekly-projects'
 import { addFarmDays, farmToday, farmDayStart, formatFarm, type FarmDate } from '@/lib/todotwo/time'
@@ -1043,15 +1044,17 @@ export async function getStays(days = 30): Promise<{ current: StayRow[]; upcomin
     nameOf.set(p.id, p)
   }
 
+  const today = farmToday()
   const withNames: StayRow[] = rows.map((r) => ({
     ...r,
+    status: deriveStayStatus({ arrivalDate: r.arrival_date, departureDate: r.departure_date }, today, r.status === 'current' ? 'current' : 'upcoming'),
     full_name: nameOf.get(r.person_id)?.full_name ?? 'Unknown',
     preferred_name: nameOf.get(r.person_id)?.preferred_name ?? null,
   }))
 
   // Farm-local, not UTC: between midnight and 02:00 Norwegian time the UTC
   // date is still yesterday, which quietly shortened this window by a day.
-  const cutoffDate = addFarmDays(farmToday(), days)
+  const cutoffDate = addFarmDays(today, days)
 
   return {
     current: withNames.filter((s) => s.status === 'current'),

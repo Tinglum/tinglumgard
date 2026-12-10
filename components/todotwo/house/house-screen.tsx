@@ -24,6 +24,7 @@ import { HOUSE_BYPASS_KEY } from '@/components/todotwo/house/house-mode'
 export interface HouseData {
   today: string
   weekly: { id: string; title: string; status: string; who: string | null; whoId: string | null; dueDate: string | null }[]
+  upForGrabs: HouseData['weekly']
   areas: {
     label: string
     tasks: { id: string; title: string; status: string; dueAt: string | null; who: string | null; whoId: string | null }[]
@@ -216,7 +217,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
       }`}
     >
       {/* Header */}
-      <header className="flex shrink-0 items-stretch gap-4">
+      <header className="house-header flex shrink-0 items-stretch gap-4">
         <div className="house-card flex shrink-0 flex-col justify-center px-5 py-3 xl:px-6 xl:py-4">
           <div className="text-[48px] xl:text-[64px] [@media(max-height:780px)]:xl:text-[52px] font-semibold leading-none tracking-tight tabular-nums">{parts.time}</div>
           <div className="mt-2 text-base xl:text-xl capitalize text-[var(--h-ink-2)]">
@@ -229,13 +230,13 @@ export function HouseScreen({ data }: { data: HouseData }) {
             <div className="text-[22px] xl:text-[28px] [@media(max-height:780px)]:xl:text-[22px] font-semibold leading-tight">{greeting(parts.hour)}, everyone 👋</div>
             {offToday && (
               <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--h-soft)] px-3 py-1 text-base text-[var(--h-ink-2)]">
-                <Coffee className="h-4 w-4" aria-hidden /> {offToday} is off today
+                <Coffee className="h-4 w-4" aria-hidden /> {offToday}: no scheduled tasks today
               </span>
             )}
           </div>
           <div className="mt-2 flex items-center gap-4 text-lg text-[var(--h-ink-2)]">
             <span className="shrink-0">
-              <strong className="text-[var(--h-ink)]">{weeklyDone}</strong> of {data.weekly.length} weekly jobs done
+              <strong className="text-[var(--h-ink)]">{weeklyDone}</strong> of {data.weekly.length} recurring weekly jobs done
             </span>
             <div className="h-3 flex-1 overflow-hidden rounded-full bg-[var(--h-track)]">
               <div
@@ -294,11 +295,12 @@ export function HouseScreen({ data }: { data: HouseData }) {
       )}
 
       {/* Body */}
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)_330px] gap-4">
+      <div className="house-body grid min-h-0 flex-1 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)_330px] gap-4">
         {/* This week: the shared jobs that matter most */}
-        <section className="house-card flex min-h-0 flex-col p-4">
+        <div className="house-week flex min-h-0 flex-col gap-3">
+        <section className="house-card flex min-h-0 flex-1 flex-col p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="text-2xl font-semibold">This week</h2>
+            <h2 className="text-2xl font-semibold">Weekly routines</h2>
             <span className="ml-auto flex flex-wrap gap-1.5 text-sm xl:text-[15px]">
               <span className="whitespace-nowrap rounded-full bg-[var(--h-done-bg)] px-3 py-1 font-medium text-[var(--h-accent)]">
                 ✓ {weeklyDone} done
@@ -314,7 +316,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
             </span>
           </div>
           {data.weekly.length === 0 ? (
-            <div className="p-6 text-center text-xl text-[var(--h-ink-2)]">No weekly tasks this week.</div>
+            <div className="p-6 text-center text-xl text-[var(--h-ink-2)]">No recurring tasks this week.</div>
           ) : (
             <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
               {weeklySorted.map((task) => {
@@ -338,8 +340,8 @@ export function HouseScreen({ data }: { data: HouseData }) {
                       <span className={`min-w-0 flex-1 ${done ? 'line-through' : ''}`}>{task.title}</span>
                       {task.who ? (
                         <span className="flex shrink-0 items-center gap-2 text-[15px] font-medium">
-                          <Initial id={task.whoId ?? task.who} name={task.who} />
                           {task.who}
+                          <Initial id={task.whoId ?? task.who} name={task.who} />
                         </span>
                       ) : (
                         <span className="shrink-0 rounded-full border-2 border-dashed border-[var(--h-warn)] px-3 py-0.5 text-sm font-medium text-[var(--h-warn)]">
@@ -352,41 +354,52 @@ export function HouseScreen({ data }: { data: HouseData }) {
               })}
             </ul>
           )}
-          {weeklyFree > 0 && (
-            <div className="mt-3 text-[15px] text-[var(--h-ink-3)]">
-              Free time? Grab an unassigned job in the app on your phone 🙋
-            </div>
-          )}
         </section>
+        <section className="house-card flex max-h-[28%] min-h-[100px] shrink-0 flex-col p-3" aria-label="Up for grabs">
+          <h2 className="house-h2 mb-2">Up for grabs <span className="text-sm font-normal text-[var(--h-ink-3)]">Any time · {data.upForGrabs.length} open</span></h2>
+          <ul className="min-h-0 overflow-y-auto">
+            {data.upForGrabs.map((task) => (
+              <li key={task.id}>
+                <button type="button" onClick={() => { sessionStorage.setItem(HOUSE_BYPASS_KEY, '1'); router.push(`${TODOTWO_BASE}/tasks/${task.id}`) }}
+                  className="flex min-h-[44px] w-full items-center justify-between gap-2 border-t border-[var(--h-rule)] py-2 text-left text-sm">
+                  <span className="min-w-0 truncate">{task.title}</span>
+                  <span className="flex shrink-0 items-center gap-2">{task.who ?? 'Open'}{task.who && <Initial id={task.whoId ?? task.who} name={task.who} />}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {data.upForGrabs.length === 0 && <p className="text-sm text-[var(--h-ink-3)]">No open jobs to pick up.</p>}
+        </section>
+        </div>
 
         {/* Everyday areas */}
-        <section className="house-card flex min-h-0 flex-col p-4">
+        <section className="house-daily house-card flex min-h-0 flex-col p-4">
           <div className="mb-3 flex items-baseline gap-2">
             <h2 className="text-2xl font-semibold">Today</h2>
             <span className="ml-auto text-[15px] text-[var(--h-ink-3)]">
               {dailyDone} of {dailyAll.length} done
             </span>
           </div>
-          <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
+          <ul aria-label="Today's tasks" className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-1.5" style={{ gridTemplateRows: `repeat(${Math.max(1, data.areas.length)}, minmax(0, 1fr))` }}>
             {data.areas.map((area) => {
               const people = Array.from(new Map(area.tasks.filter((t) => t.who).map((t) => [t.whoId, t.who as string])).entries())
               const allDone = area.tasks.length > 0 && area.tasks.every(isDone)
               const open = area.tasks.filter((t) => !isDone(t))
               const next = open[0] ?? area.tasks[0]
               return (
-                <li key={area.label}>
+                <li key={area.label} className="min-h-0">
                   <button
                     type="button"
                     disabled={!next}
                     onClick={() =>
                       next && setSelectedArea(area)
                     }
-                    className={`flex min-h-[54px] [@media(max-height:780px)]:min-h-[46px] w-full items-center gap-3 rounded-xl px-3 py-2 [@media(max-height:780px)]:py-1 text-left transition active:scale-[0.99] ${
+                    className={`flex h-full min-h-0 w-full items-center gap-2 rounded-xl px-3 py-1 text-left transition active:scale-[0.99] ${
                       allDone ? 'bg-[var(--h-done-bg)]' : 'bg-[var(--h-soft)] hover:bg-[var(--h-soft-hover)]'
                     } disabled:opacity-50`}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[17px] font-semibold">{area.label}</span>
+                      <span className="block truncate text-[16px] font-semibold leading-tight">{area.label}</span>
                       <span className="block truncate text-sm text-[var(--h-ink-3)]">
                         {area.tasks.length === 0
                           ? 'Nothing today'
@@ -403,8 +416,8 @@ export function HouseScreen({ data }: { data: HouseData }) {
                       )}
                       {people.slice(0, 2).map(([id, name]) => (
                         <span key={id ?? name} className="flex items-center gap-1.5 text-[15px] font-medium">
+                          <span className="max-w-[85px] truncate">{name.split(' ')[0]}</span>
                           <Initial id={id ?? name} name={name} />
-                          {people.length === 1 && name}
                         </span>
                       ))}
                     </span>
@@ -416,9 +429,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
         </section>
 
         {/* Side column */}
-        <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-2">
-          <GroceryPanel items={data.groceries} suggestions={data.grocerySuggestions} onToast={setToast} />
-
+        <aside className="house-sidebar flex min-h-0 flex-col gap-4 overflow-y-auto overflow-x-hidden pb-2">
           {data.notices.length > 0 && (
             <div className="house-card p-4">
               <h2 className="house-h2 mb-2 flex items-center gap-2">
@@ -430,40 +441,6 @@ export function HouseScreen({ data }: { data: HouseData }) {
                     <div className="font-semibold">{n.title}</div>
                     <div className="line-clamp-3 text-[15px] text-[var(--h-ink-2)]">{n.body}</div>
                     {n.author && <div className="mt-0.5 text-sm text-[var(--h-ink-3)]">{n.author}</div>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="house-card p-4">
-            <h2 className="house-h2 mb-2 flex items-center gap-2">
-              <Coffee className="h-5 w-5" aria-hidden /> Days off this week
-            </h2>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-[15px]">
-              {data.daysOff.map((d) => (
-                <li key={d.date} className={`flex justify-between ${d.date === data.today ? 'font-semibold' : ''}`}>
-                  <span className="text-[var(--h-ink-3)]">{new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T12:00:00Z`))}</span>
-                  <span>{d.name ?? '·'}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {(data.arrivals.length > 0 || data.departures.length > 0) && (
-            <div className="house-card p-4">
-              <h2 className="house-h2 mb-2 flex items-center gap-2">
-                <Plane className="h-5 w-5" aria-hidden /> Comings &amp; goings
-              </h2>
-              <ul className="flex flex-col gap-1 text-[15px]">
-                {data.arrivals.map((a) => (
-                  <li key={`a-${a.name}-${a.date}`}>
-                    👋 <strong>{a.name}</strong> arrives {dayLabel(a.date, data.today).toLowerCase()}
-                  </li>
-                ))}
-                {data.departures.map((d) => (
-                  <li key={`d-${d.name}-${d.date}`}>
-                    🧳 <strong>{d.name}</strong> leaves {dayLabel(d.date, data.today).toLowerCase()}
                   </li>
                 ))}
               </ul>
@@ -495,6 +472,47 @@ export function HouseScreen({ data }: { data: HouseData }) {
               ))}
             </div>
           </div>
+
+
+          <div className="house-card p-4">
+            <h2 className="house-h2 mb-2 flex items-center gap-2">
+              <Coffee className="h-5 w-5" aria-hidden /> No scheduled tasks
+            </h2>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-[15px]">
+              {data.daysOff.map((d) => (
+                <li key={d.date} className={`flex justify-between ${d.date === data.today ? 'font-semibold' : ''}`}>
+                  <span className="text-[var(--h-ink-3)]">{new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T12:00:00Z`))}</span>
+                  <span>{d.name ?? '·'}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {(data.arrivals.length > 0 || data.departures.length > 0) && (
+            <div className="house-card p-4">
+              <h2 className="house-h2 mb-2 flex items-center gap-2">
+                <Plane className="h-5 w-5" aria-hidden /> Comings &amp; goings
+              </h2>
+              <ul className="flex flex-col gap-1 text-[15px]">
+                {data.arrivals.map((a) => (
+                  <li key={`a-${a.name}-${a.date}`}>
+                    👋 <strong>{a.name}</strong> arrives {new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${a.date}T12:00:00Z`))}
+                  </li>
+                ))}
+                {data.departures.map((d) => (
+                  <li key={`d-${d.name}-${d.date}`}>
+                    🧳 <strong>{d.name}</strong> leaves {new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T12:00:00Z`))}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+
+          <details className="house-card shrink-0 p-3">
+            <summary className="cursor-pointer text-sm font-medium">Shopping list · {data.groceries.length} items</summary>
+            <div className="mt-3"><GroceryPanel items={data.groceries} suggestions={data.grocerySuggestions} onToast={setToast} /></div>
+          </details>
 
           <button
             type="button"

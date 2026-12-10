@@ -9,7 +9,7 @@ const { refresh, router } = vi.hoisted(() => {
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('@/lib/todotwo/db-browser', () => ({ getTodoTwoBrowserClient: () => ({ rpc: vi.fn() }) }))
 const data: HouseData = {
-  today: '2026-12-10', weekly: [], areas: [{ label: 'Goats and rabbits', tasks: [
+  today: '2026-12-10', weekly: [], upForGrabs: [], areas: [{ label: 'Goats and rabbits', tasks: [
     { id: 'goats', title: 'Goats (Morning)', status: 'assigned', dueAt: null, who: 'Alex', whoId: 'alex' },
     { id: 'rabbits', title: 'Rabbits (Morning)', status: 'assigned', dueAt: null, who: 'Alex', whoId: 'alex' },
   ] }], upcoming: [], groceries: [], grocerySuggestions: [], notices: [], daysOff: [],
@@ -35,4 +35,18 @@ it('pauses automatic refresh while choosing a task', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   act(() => vi.advanceTimersByTime(60_000))
   expect(refresh).toHaveBeenCalledTimes(1)
+})
+
+
+it('counts recurring jobs separately and keeps shopping below the main information', () => {
+  const row = { id: 'recurring', title: 'Clean workshop', status: 'completed', who: 'Alex', whoId: 'alex', dueDate: data.today }
+  render(<HouseScreen data={{ ...data, weekly: [row], upForGrabs: [{ ...row, id: 'extra', title: 'Fix gate', status: 'unassigned' }] }} />)
+  expect(screen.getByText(/of 1 recurring weekly jobs done/).textContent).toContain('of 1')
+  expect(within(screen.getByRole('region', { name: 'Up for grabs' })).getByRole('button', { name: /Fix gate/ })).toBeVisible()
+  const shopping = screen.getByText(/Shopping list ·/).closest('details')
+  expect(shopping).not.toHaveAttribute('open')
+  expect(screen.queryByText('Days off this week')).toBeNull()
+  expect(screen.getByText('No scheduled tasks')).toBeVisible()
+  const daily = screen.getByRole('list', { name: "Today's tasks" })
+  expect(daily).toHaveStyle({ gridTemplateRows: 'repeat(1, minmax(0, 1fr))' })
 })
