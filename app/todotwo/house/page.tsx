@@ -9,6 +9,7 @@ import {
   getRosterForDate,
   getStays,
   getToday,
+  getTaskProblems,
   getUpcoming,
   type TaskRow,
 } from '@/lib/todotwo/queries'
@@ -117,13 +118,14 @@ export default async function HouseScreenPage() {
     today,
     currentPersonId: principal.person.id,
     canManageTasks: principal.isAdmin || principal.roles.includes('coordinator'),
+    farmProjectId: todayData?.farmProjectId ?? null,
     people: (todayData?.farmPeople ?? []).map((p) => ({ id: p.id, name: p.preferredName || p.fullName })),
     weekly,
     upForGrabs,
     areas,
     upcoming: (upcoming ?? []).slice(0, 3).map((group) => ({
       date: group.date,
-      tasks: group.tasks.slice(0, 6).map(taskSummary),
+      tasks: group.tasks.map(taskSummary),
       more: Math.max(0, group.tasks.length - 6),
     })),
     groceries: groceries.tasks.map((t) => ({ id: t.id, title: t.title, claimed: !!t.assignee })),
@@ -148,12 +150,16 @@ export default async function HouseScreenPage() {
     }),
     arrivals: stays.upcoming
       .filter((s) => s.arrival_date >= today && s.arrival_date <= soon)
-      .map((s) => ({ name: nameOf(s), date: s.arrival_date })),
+      .map((s) => ({ name: nameOf(s), date: s.arrival_date, personId: s.person_id })),
     departures: stays.current
       .filter((s) => s.departure_date && s.departure_date <= soon)
-      .map((s) => ({ name: nameOf(s), date: s.departure_date as string })),
+      .map((s) => ({ name: nameOf(s), date: s.departure_date as string, personId: s.person_id })),
     weather,
   }
 
+  const allTasks = [...data.weekly, ...data.upForGrabs, ...data.areas.flatMap((area) => area.tasks), ...data.upcoming.flatMap((day) => day.tasks)]
+  const blockedIds = Array.from(new Set(allTasks.filter((task) => task.status === 'blocked').map((task) => task.id)))
+  const problems = await safe(getTaskProblems(blockedIds), {})
+  for (const task of allTasks) if (problems[task.id]) task.problem = problems[task.id]
   return <HouseScreen data={data} />
 }

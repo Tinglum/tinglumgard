@@ -17,6 +17,8 @@ import {
 import { getTodoTwoBrowserClient } from '@/lib/todotwo/db-browser'
 import type { FarmWeather } from '@/lib/todotwo/weather'
 import { TODOTWO_BASE } from '@/lib/todotwo/routes'
+import { HouseDialog } from '@/components/todotwo/house/house-dialog'
+import { HouseQuickAdd } from '@/components/todotwo/house/house-quick-add'
 import { HouseTaskActions, type HouseTask } from '@/components/todotwo/house/house-task-actions'
 import { HOUSE_BYPASS_KEY } from '@/components/todotwo/house/house-mode'
 
@@ -24,6 +26,7 @@ export interface HouseData {
   today: string
   currentPersonId: string
   canManageTasks: boolean
+  farmProjectId?: string | null
   people: { id: string; name: string }[]
   weekly: HouseTask[]
   upForGrabs: HouseData['weekly']
@@ -43,8 +46,8 @@ export interface HouseData {
     publishedAt: string
   }[]
   daysOff: { date: string; name: string | null }[]
-  arrivals: { name: string; date: string }[]
-  departures: { name: string; date: string }[]
+  arrivals: { name: string; date: string; personId?: string }[]
+  departures: { name: string; date: string; personId?: string }[]
   weather: FarmWeather | null
 }
 
@@ -118,12 +121,12 @@ export function HouseScreen({ data }: { data: HouseData }) {
   const [now, setNow] = React.useState<Date | null>(null)
   const [selectedArea, setSelectedArea] = React.useState<HouseData['areas'][number] | null>(null)
   const [confirm, setConfirm] = React.useState<Pending | null>(null)
-  const taskDialog = React.useRef<HTMLDialogElement>(null)
+  const [newTaskTitle, setNewTaskTitle] = React.useState<string | null>(null)
   const [overrides, setOverrides] = React.useState<Record<string, boolean>>({})
   const [toast, setToast] = React.useState<string | null>(null)
 
   const interacting = React.useRef(false)
-  interacting.current = !!confirm || !!selectedArea
+  interacting.current = !!confirm || !!selectedArea || newTaskTitle !== null
   const canRefresh = () => navigator.onLine && document.visibilityState === 'visible'
     && !interacting.current && !document.activeElement?.matches('input, textarea, select')
 
@@ -154,13 +157,6 @@ export function HouseScreen({ data }: { data: HouseData }) {
       lock?.release().catch(() => undefined)
     }
   }, [router])
-
-  React.useEffect(() => {
-    const dialog = taskDialog.current
-    if (!confirm || !dialog) return
-    dialog.showModal()
-    return () => dialog.close()
-  }, [confirm])
 
   // Fresh server data supersedes optimistic taps.
   React.useEffect(() => setOverrides({}), [data])
@@ -193,10 +189,14 @@ export function HouseScreen({ data }: { data: HouseData }) {
     setConfirm({ ...task, status: override === undefined ? task.status : override ? 'completed' : 'assigned' })
   }
 
-  function exitToApp() {
+  function navigate(path: string) {
     sessionStorage.setItem(HOUSE_BYPASS_KEY, '1')
-    router.push(TODOTWO_BASE)
+    router.push(path)
   }
+  function exitToApp() { navigate(TODOTWO_BASE) }
+  function addTask(title = '') { setSelectedArea(null); setNewTaskTitle(title) }
+  const allTasks = Array.from(new Map([...data.weekly, ...data.upForGrabs, ...dailyAll, ...data.upcoming.flatMap((day) => day.tasks)].map((task) => [task.id, task])).values())
+  const blockedTasks = allTasks.filter((task) => task.status === 'blocked' && !isDone(task))
 
   return (
     <div
@@ -206,23 +206,22 @@ export function HouseScreen({ data }: { data: HouseData }) {
     >
       {/* Header */}
       <header className="house-header flex shrink-0 items-stretch gap-4">
-        <div className="house-card flex shrink-0 flex-col justify-center px-5 py-3 xl:px-6 xl:py-4">
-          <div className="text-[48px] xl:text-[64px] [@media(max-height:780px)]:xl:text-[52px] font-semibold leading-none tracking-tight tabular-nums">{parts.time}</div>
-          <div className="mt-2 text-base xl:text-xl capitalize text-[var(--h-ink-2)]">
-            {parts.weekday} {parts.date} · <span className="text-[var(--h-ink-3)]">week {isoWeek(data.today)}</span>
-          </div>
-        </div>
+        <button type="button" onClick={() => navigate(`${TODOTWO_BASE}/roster?date=${data.today}`)} aria-label="Open today's roster"
+          className="house-card flex shrink-0 flex-col justify-center px-5 py-3 text-left xl:px-6 xl:py-4">
+          <span className="text-[48px] xl:text-[64px] [@media(max-height:780px)]:xl:text-[52px] font-semibold leading-none tracking-tight tabular-nums">{parts.time}</span>
+          <span className="mt-2 text-base xl:text-xl capitalize text-[var(--h-ink-2)]">{parts.weekday} {parts.date} · week {isoWeek(data.today)}</span>
+        </button>
 
         <div className="house-card flex min-w-0 flex-1 flex-col justify-center px-5 py-3 xl:px-6 xl:py-4">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <div className="text-[22px] xl:text-[28px] [@media(max-height:780px)]:xl:text-[22px] font-semibold leading-tight">{greeting(parts.hour)}, everyone 👋</div>
+            <button type="button" className="text-left text-[22px] xl:text-[28px] [@media(max-height:780px)]:xl:text-[22px] font-semibold leading-tight" onClick={() => navigate(`${TODOTWO_BASE}/people`)}>{greeting(parts.hour)}, everyone 👋</button>
             {offToday && (
-              <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--h-soft)] px-3 py-1 text-base text-[var(--h-ink-2)]">
+              <button type="button" onClick={() => navigate(`${TODOTWO_BASE}/roster?date=${data.today}`)} className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--h-soft)] px-3 py-1 text-base text-[var(--h-ink-2)]">
                 <Coffee className="h-4 w-4" aria-hidden /> {offToday}: no scheduled tasks today
-              </span>
+              </button>
             )}
           </div>
-          <div className="mt-2 flex items-center gap-4 text-lg text-[var(--h-ink-2)]">
+          <button type="button" aria-label="Open weekly progress" onClick={() => setSelectedArea({ label: 'Weekly routines', tasks: data.weekly })} className="mt-2 flex min-h-[44px] items-center gap-4 text-left text-lg text-[var(--h-ink-2)]">
             <span className="shrink-0">
               <strong className="text-[var(--h-ink)]">{weeklyDone}</strong> of {data.weekly.length} recurring weekly jobs done
             </span>
@@ -232,55 +231,31 @@ export function HouseScreen({ data }: { data: HouseData }) {
                 style={{ width: `${data.weekly.length ? (weeklyDone / data.weekly.length) * 100 : 0}%` }}
               />
             </div>
-          </div>
+          </button>
+          {blockedTasks.length > 0 && <button type="button" className="min-h-[44px] text-left text-sm font-semibold text-[var(--h-warn)]" onClick={() => setSelectedArea({ label: 'Blocked tasks', tasks: blockedTasks })}>{blockedTasks.length} blocked · View problems</button>}
         </div>
 
         <div className="house-controls flex shrink-0 flex-col items-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={() => addTask()} className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--h-action)] px-4 text-sm font-semibold text-white"><Plus className="h-4 w-4" aria-hidden /> Add task</button>
           <button type="button" onClick={exitToApp} className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--h-card)] px-4 text-sm font-semibold text-[var(--h-ink)]">
             <LayoutGrid className="h-4 w-4" aria-hidden /> Back to main app <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
-        {data.weather && (
-          <div className="house-card flex shrink-0 items-center gap-5 px-5 py-3 xl:px-6 xl:py-4">
-            <div className="flex items-center gap-3">
-              <span className="text-[52px] leading-none">{weatherIcon(data.weather.now.symbol)}</span>
-              <div>
-                <div className="text-[44px] font-semibold leading-none tabular-nums">{data.weather.now.temp}°</div>
-                <div className="mt-1 text-sm text-[var(--h-ink-3)]">
-                  {data.weather.todayMin}° / {data.weather.todayMax}° · <Wind className="inline h-3.5 w-3.5" aria-hidden /> {data.weather.now.wind} m/s
-                </div>
-                <div className="mt-1 flex gap-2 text-[11px] text-[var(--h-ink-3)]">
-                  <a href="https://www.met.no/" target="_blank" rel="noreferrer" className="underline">MET Norway</a>
-                  <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>
-                  <a href="https://www.yr.no/en/forecast/daily-table/64.25,11.22" target="_blank" rel="noreferrer" className="underline">Open on Yr.no</a>
-                </div>
-              </div>
-            </div>
-            <div className="hidden gap-3 border-l border-[var(--h-rule)] pl-5 xl:flex">
-              {data.weather.hours.filter((_, i) => i % 3 === 1).slice(0, 3).map((h) => (
-                <div key={h.time} className="flex flex-col items-center text-sm">
-                  <span className="text-[var(--h-ink-3)]">{timeOf(h.time)}</span>
-                  <span className="text-2xl">{weatherIcon(h.symbol)}</span>
-                  <span className="font-medium tabular-nums">{h.temp}°</span>
-                </div>
-              ))}
-              {data.weather.tomorrow && (
-                <div className="flex flex-col items-center border-l border-[var(--h-rule)] pl-3 text-sm">
-                  <span className="text-[var(--h-ink-3)]">Tomorrow</span>
-                  <span className="text-2xl">{weatherIcon(data.weather.tomorrow.symbol)}</span>
-                  <span className="font-medium tabular-nums">
-                    {data.weather.tomorrow.min}°/{data.weather.tomorrow.max}°
-                  </span>
-                </div>
-              )}
-            </div>
           </div>
-        )}
+        {data.weather && <div className="house-card px-4 py-3">
+          <a href="https://www.yr.no/en/forecast/daily-table/64.25,11.22" target="_blank" rel="noreferrer" aria-label="Open weather forecast on Yr.no" className="flex items-center gap-3">
+            <span className="text-[48px] leading-none">{weatherIcon(data.weather.now.symbol)}</span>
+            <span><span className="block text-[38px] font-semibold leading-none">{data.weather.now.temp}°</span><span className="mt-1 block text-sm text-[var(--h-ink-3)]">{data.weather.todayMin}° / {data.weather.todayMax}° · <Wind className="inline h-3.5 w-3.5" aria-hidden /> {data.weather.now.wind} m/s</span></span>
+            {data.weather.tomorrow && <span className="hidden border-l border-[var(--h-rule)] pl-3 text-sm xl:block">Tomorrow<br />{weatherIcon(data.weather.tomorrow.symbol)} {data.weather.tomorrow.min}° / {data.weather.tomorrow.max}°</span>}
+          </a>
+          <div className="mt-2 flex gap-2 text-[11px] text-[var(--h-ink-3)]"><a href="https://www.met.no/" target="_blank" rel="noreferrer" className="underline">MET Norway</a><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a><a href="https://www.yr.no/en/forecast/daily-table/64.25,11.22" target="_blank" rel="noreferrer" className="underline">Open on Yr.no</a></div>
+        </div>}
         </div>
       </header>
 
       {urgent && (
-        <div
-          className={`flex shrink-0 items-start gap-3 rounded-2xl px-6 py-4 [@media(max-height:780px)]:py-2.5 text-lg ${
+        <button type="button" onClick={() => navigate(`${TODOTWO_BASE}/announcements`)}
+          className={`flex shrink-0 items-start gap-3 text-left rounded-2xl px-6 py-4 [@media(max-height:780px)]:py-2.5 text-lg ${
             urgent.urgency === 'urgent' ? 'bg-[var(--h-danger-soft)] text-[var(--h-danger)]' : 'bg-[var(--h-warn-soft)] text-[var(--h-warn)]'
           }`}
         >
@@ -289,7 +264,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
             <strong>{urgent.title}</strong>
             <span className="ml-2 opacity-90">{urgent.body}</span>
           </div>
-        </div>
+        </button>
       )}
 
       {/* Body */}
@@ -298,23 +273,23 @@ export function HouseScreen({ data }: { data: HouseData }) {
         <div className="house-week flex min-h-0 flex-col gap-3">
         <section className="house-card flex min-h-0 flex-1 flex-col p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="text-2xl font-semibold">Weekly routines</h2>
+            <h2 className="text-2xl font-semibold"><button type="button" onClick={() => setSelectedArea({ label: 'Weekly routines', tasks: data.weekly })}>Weekly routines</button></h2>
             <span className="ml-auto flex flex-wrap gap-1.5 text-sm xl:text-[15px]">
-              <span className="whitespace-nowrap rounded-full bg-[var(--h-done-bg)] px-3 py-1 font-medium text-[var(--h-accent)]">
+              <button type="button" onClick={() => setSelectedArea({ label: 'Completed weekly tasks', tasks: data.weekly.filter(isDone) })} className="min-h-[44px] whitespace-nowrap rounded-full bg-[var(--h-done-bg)] px-3 py-1 font-medium text-[var(--h-accent)]">
                 ✓ {weeklyDone} done
-              </span>
-              <span className="whitespace-nowrap rounded-full bg-[var(--h-soft)] px-3 py-1">{weeklyTaken} in progress</span>
-              <span
-                className={`whitespace-nowrap rounded-full px-3 py-1 font-medium ${
+              </button>
+              <button type="button" onClick={() => setSelectedArea({ label: 'Weekly tasks in progress', tasks: data.weekly.filter((task) => !isDone(task) && !!task.whoId) })} className="min-h-[44px] whitespace-nowrap rounded-full bg-[var(--h-soft)] px-3 py-1">{weeklyTaken} in progress</button>
+              <button type="button" onClick={() => setSelectedArea({ label: 'Unassigned weekly tasks', tasks: data.weekly.filter((task) => !isDone(task) && !task.whoId) })}
+                className={`min-h-[44px] whitespace-nowrap rounded-full px-3 py-1 font-medium ${
                   weeklyFree > 0 ? 'bg-[var(--h-warn-soft)] text-[var(--h-warn)]' : 'bg-[var(--h-soft)]'
                 }`}
               >
                 {weeklyFree} unassigned
-              </span>
+              </button>
             </span>
           </div>
           {data.weekly.length === 0 ? (
-            <div className="p-6 text-center text-xl text-[var(--h-ink-2)]">No recurring tasks this week.</div>
+            <button type="button" onClick={() => navigate(`${TODOTWO_BASE}/routines`)} className="p-6 text-center text-xl text-[var(--h-ink-2)]">No recurring tasks this week. View routines</button>
           ) : (
             <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
               {weeklySorted.map((task) => {
@@ -330,12 +305,12 @@ export function HouseScreen({ data }: { data: HouseData }) {
                     >
                       <span
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${
-                          done ? 'border-[var(--h-accent)] bg-[var(--h-accent)] text-white' : 'border-[var(--h-rule-strong)]'
+                          done ? 'border-[var(--h-accent)] bg-[var(--h-action)] text-white' : 'border-[var(--h-rule-strong)]'
                         }`}
                       >
                         {done && <Check className="h-4 w-4" aria-hidden />}
                       </span>
-                      <span className={`min-w-0 flex-1 ${done ? 'line-through' : ''}`}>{task.title}</span>
+                      <span className={`min-w-0 flex-1 ${done ? 'line-through' : ''}`}>{task.title}{task.status === 'blocked' && <span className="ml-2 text-xs font-semibold text-[var(--h-warn)]">Blocked</span>}</span>
                       {task.who ? (
                         <span className="flex shrink-0 items-center gap-2 text-[15px] font-medium">
                           {task.who}
@@ -354,7 +329,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
           )}
         </section>
         <section className="house-card flex max-h-[28%] min-h-[100px] shrink-0 flex-col p-3" aria-label="Up for grabs">
-          <h2 className="house-h2 mb-2">Up for grabs <span className="text-sm font-normal text-[var(--h-ink-3)]">Any time · {data.upForGrabs.length} open</span></h2>
+          <h2 className="house-h2 mb-2"><button type="button" onClick={() => setSelectedArea({ label: 'Up for grabs', tasks: data.upForGrabs })}>Up for grabs</button> <span className="text-sm font-normal text-[var(--h-ink-3)]">Any time · {data.upForGrabs.length} open</span></h2>
           <ul className="min-h-0 overflow-y-auto">
             {data.upForGrabs.map((task) => (
               <li key={task.id}>
@@ -366,17 +341,15 @@ export function HouseScreen({ data }: { data: HouseData }) {
               </li>
             ))}
           </ul>
-          {data.upForGrabs.length === 0 && <p className="text-sm text-[var(--h-ink-3)]">No open jobs to pick up.</p>}
+          {data.upForGrabs.length === 0 && <button type="button" onClick={() => addTask()} className="min-h-[44px] text-left text-sm text-[var(--h-ink-3)]">No open jobs to pick up. Add a task</button>}
         </section>
         </div>
 
         {/* Everyday areas */}
         <section className="house-daily house-card flex min-h-0 flex-col p-4">
           <div className="mb-3 flex items-baseline gap-2">
-            <h2 className="text-2xl font-semibold">Today</h2>
-            <span className="ml-auto text-right text-[13px] leading-tight text-[var(--h-ink-3)]">
-              {dailyDone}/{dailyAll.length} done · {dailyUnassigned} unassigned
-            </span>
+            <h2 className="text-2xl font-semibold"><button type="button" onClick={() => setSelectedArea({ label: 'Today', tasks: dailyAll })}>Today</button></h2>
+            <button type="button" onClick={() => setSelectedArea({ label: 'Unassigned today', tasks: dailyAll.filter((task) => !isDone(task) && !task.whoId) })} className="ml-auto min-h-[44px] text-right text-[13px] leading-tight text-[var(--h-ink-3)]">{dailyDone}/{dailyAll.length} done · {dailyUnassigned} unassigned</button>
           </div>
           <ul aria-label="Today's tasks" className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-1.5" style={{ gridTemplateRows: `repeat(${Math.max(1, data.areas.length)}, minmax(0, 1fr))` }}>
             {data.areas.map((area) => {
@@ -388,16 +361,14 @@ export function HouseScreen({ data }: { data: HouseData }) {
                 <li key={area.label} className="min-h-0">
                   <button
                     type="button"
-                    disabled={!next}
-                    onClick={() =>
-                      next && setSelectedArea(area)
-                    }
+                    aria-label={`${area.label}, ${area.tasks.length} tasks`}
+                    onClick={() => setSelectedArea(area)}
                     className={`flex h-full min-h-0 w-full items-center gap-2 rounded-xl px-3 py-1 text-left transition active:scale-[0.99] ${
                       allDone ? 'bg-[var(--h-done-bg)]' : 'bg-[var(--h-soft)] hover:bg-[var(--h-soft-hover)]'
                     } disabled:opacity-50`}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[16px] font-semibold leading-tight">{area.label}</span>
+                      <span className="block truncate text-[16px] font-semibold leading-tight">{area.label}{area.tasks.some((task) => task.status === 'blocked') ? ' · Blocked' : ''}</span>
                       <span className="block truncate text-sm text-[var(--h-ink-3)]">
                         {area.tasks.length === 0
                           ? 'Nothing today'
@@ -431,33 +402,31 @@ export function HouseScreen({ data }: { data: HouseData }) {
           {data.notices.length > 0 && (
             <div className="house-card p-4">
               <h2 className="house-h2 mb-2 flex items-center gap-2">
-                <Megaphone className="h-5 w-5" aria-hidden /> Noticeboard
+                <Megaphone className="h-5 w-5" aria-hidden /><button type="button" onClick={() => navigate(`${TODOTWO_BASE}/announcements`)}>Noticeboard</button>
               </h2>
               <ul className="flex flex-col gap-3">
                 {data.notices.map((n) => (
-                  <li key={n.id}>
+                  <li key={n.id}><button type="button" className="w-full text-left" onClick={() => navigate(`${TODOTWO_BASE}/announcements`)}>
                     <div className="font-semibold">{n.title}</div>
                     <div className="line-clamp-3 text-[15px] text-[var(--h-ink-2)]">{n.body}</div>
                     {n.author && <div className="mt-0.5 text-sm text-[var(--h-ink-3)]">{n.author}</div>}
-                  </li>
+                  </button></li>
                 ))}
               </ul>
             </div>
           )}
 
           <div className="house-card p-4">
-            <h2 className="house-h2 mb-2">Coming up</h2>
+            <h2 className="house-h2 mb-2"><button type="button" onClick={() => navigate(`${TODOTWO_BASE}/upcoming`)}>Coming up</button></h2>
             <div className="flex flex-col gap-3">
               {data.upcoming.map((group) => (
                 <div key={group.date}>
-                  <div className="text-sm font-semibold uppercase tracking-wide text-[var(--h-ink-3)]">
-                    {dayLabel(group.date, data.today)}
-                  </div>
+                  <button type="button" onClick={() => setSelectedArea({ label: dayLabel(group.date, data.today), tasks: group.tasks })} className="min-h-[44px] text-sm font-semibold uppercase tracking-wide text-[var(--h-ink-3)]">{dayLabel(group.date, data.today)}</button>
                   {group.tasks.length === 0 ? (
-                    <div className="text-[15px] text-[var(--h-ink-3)]">Nothing planned</div>
+                    <button type="button" onClick={() => navigate(`${TODOTWO_BASE}/roster?date=${group.date}`)} className="min-h-[44px] text-[15px] text-[var(--h-ink-3)]">Nothing planned. Open roster</button>
                   ) : (
                     <ul className="text-[15px]">
-                      {group.tasks.map((t) => (
+                      {group.tasks.slice(0, 6).map((t) => (
                         <li key={t.id}>
                           <button type="button" className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left" onClick={() => openTask(t)}>
                             <span className="truncate">{t.title}</span>
@@ -465,7 +434,7 @@ export function HouseScreen({ data }: { data: HouseData }) {
                           </button>
                         </li>
                       ))}
-                      {group.more > 0 && <li className="text-[var(--h-ink-3)]">+ {group.more} more</li>}
+                      {group.more > 0 && <li><button type="button" className="min-h-[44px] text-[var(--h-ink-3)]" onClick={() => setSelectedArea({ label: dayLabel(group.date, data.today), tasks: group.tasks })}>+ {group.more} more</button></li>}
                     </ul>
                   )}
                 </div>
@@ -476,14 +445,14 @@ export function HouseScreen({ data }: { data: HouseData }) {
 
           <div className="house-card p-4">
             <h2 className="house-h2 mb-2 flex items-center gap-2">
-              <Coffee className="h-5 w-5" aria-hidden /> No scheduled tasks
+              <Coffee className="h-5 w-5" aria-hidden /><button type="button" onClick={() => navigate(`${TODOTWO_BASE}/availability`)}>No scheduled tasks</button>
             </h2>
             <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-[15px]">
               {data.daysOff.map((d) => (
-                <li key={d.date} className={`flex justify-between ${d.date === data.today ? 'font-semibold' : ''}`}>
+                <li key={d.date}><button type="button" onClick={() => navigate(`${TODOTWO_BASE}/roster?date=${d.date}`)} className={`flex min-h-[44px] w-full items-center justify-between gap-2 ${d.date === data.today ? 'font-semibold' : ''}`}>
                   <span className="text-[var(--h-ink-3)]">{new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T12:00:00Z`))}</span>
                   <span>{d.name ?? '·'}</span>
-                </li>
+                </button></li>
               ))}
             </ul>
           </div>
@@ -491,18 +460,18 @@ export function HouseScreen({ data }: { data: HouseData }) {
           {(data.arrivals.length > 0 || data.departures.length > 0) && (
             <div className="house-card p-4">
               <h2 className="house-h2 mb-2 flex items-center gap-2">
-                <Plane className="h-5 w-5" aria-hidden /> Comings &amp; goings
+                <Plane className="h-5 w-5" aria-hidden /><button type="button" onClick={() => navigate(`${TODOTWO_BASE}/stays`)}>Comings &amp; goings</button>
               </h2>
               <ul className="flex flex-col gap-1 text-[15px]">
                 {data.arrivals.map((a) => (
-                  <li key={`a-${a.name}-${a.date}`}>
+                  <li key={`a-${a.name}-${a.date}`}><button type="button" className="min-h-[44px] text-left" onClick={() => navigate(a.personId ? `${TODOTWO_BASE}/people/${a.personId}` : `${TODOTWO_BASE}/stays`)}>
                     👋 <strong>{a.name}</strong> arrives {new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${a.date}T12:00:00Z`))}
-                  </li>
+                  </button></li>
                 ))}
                 {data.departures.map((d) => (
-                  <li key={`d-${d.name}-${d.date}`}>
+                  <li key={`d-${d.name}-${d.date}`}><button type="button" className="min-h-[44px] text-left" onClick={() => navigate(d.personId ? `${TODOTWO_BASE}/people/${d.personId}` : `${TODOTWO_BASE}/stays`)}>
                     🧳 <strong>{d.name}</strong> leaves {new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T12:00:00Z`))}
-                  </li>
+                  </button></li>
                 ))}
               </ul>
             </div>
@@ -517,45 +486,27 @@ export function HouseScreen({ data }: { data: HouseData }) {
         </aside>
       </div>
 
-      {selectedArea && (
-        <div role="dialog" aria-modal="true" aria-label={selectedArea.label}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6"
-          onClick={() => setSelectedArea(null)}>
-          <div className="house-card max-h-[85vh] w-full max-w-xl overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
-            <h2 className="mb-4 text-2xl font-semibold">{selectedArea.label}</h2>
-            <ul className="flex flex-col gap-2">
-              {selectedArea.tasks.map((task) => (
-                <li key={task.id}>
-                  <button type="button"
-                    className="house-btn w-full justify-between bg-[var(--h-soft)] text-left disabled:opacity-50"
-                    onClick={() => { setSelectedArea(null); openTask(task) }}>
-                    <span>{isDone(task) ? '✓ ' : ''}{task.title}</span>
-                    <span className="text-sm text-[var(--h-ink-3)]">{task.who ?? 'Unassigned'}{task.dueAt ? ` · ${timeOf(task.dueAt)}` : ''}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="house-btn mt-4 w-full bg-[var(--h-soft)]" onClick={() => setSelectedArea(null)}>Close</button>
-          </div>
+      {selectedArea && <HouseDialog label={selectedArea.label} onClose={() => setSelectedArea(null)}>
+        <div className="house-card max-h-[85svh] overflow-y-auto p-6">
+          <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-2xl font-semibold">{selectedArea.label}</h2><button type="button" className="house-btn bg-[var(--h-soft)]" onClick={() => setSelectedArea(null)}>Close</button></div>
+          {selectedArea.tasks.length === 0 && <p className="mb-3 text-[var(--h-ink-2)]">No tasks in this list.</p>}
+          <ul className="grid gap-2">{selectedArea.tasks.map((task) => <li key={task.id}>
+            <button type="button" className="house-btn w-full justify-between bg-[var(--h-soft)] text-left" onClick={() => { setSelectedArea(null); openTask(task) }}>
+              <span>{isDone(task) ? '✓ ' : ''}{task.title}{task.status === 'blocked' ? ' · Blocked' : ''}</span><span className="text-sm text-[var(--h-ink-3)]">{task.who ?? 'Unassigned'}</span>
+            </button></li>)}</ul>
+          <button type="button" className="house-btn mt-4 w-full bg-[var(--h-action)] text-white" onClick={() => addTask()}>Add task</button>
         </div>
-      )}
-
-      {confirm && (
-        <dialog ref={taskDialog} aria-label="Task options"
-          className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-transparent p-4 text-inherit backdrop:bg-black/40 open:flex"
-          onCancel={(event) => { if (taskDialog.current?.querySelector('[aria-busy="true"]')) event.preventDefault(); else setConfirm(null) }}>
-          <div className="w-full max-w-2xl" onClick={(event) => event.stopPropagation()}>
-            <HouseTaskActions key={confirm.id} task={confirm} today={data.today} people={data.people}
-              canManage={data.canManageTasks} currentPersonId={data.currentPersonId}
-              onClose={() => setConfirm(null)} onSaved={(message, done) => {
-                if (done !== undefined) setOverrides((previous) => ({ ...previous, [confirm.id]: done }))
-                setConfirm(null)
-                setToast(message)
-                router.refresh()
-              }} />
-          </div>
-        </dialog>
-      )}
+      </HouseDialog>}
+      {confirm && <HouseDialog label="Task options" onClose={() => setConfirm(null)}>
+        <HouseTaskActions key={confirm.id} task={confirm} today={data.today} people={data.people}
+          canManage={data.canManageTasks} currentPersonId={data.currentPersonId} onClose={() => setConfirm(null)}
+          onSaved={(message, done) => { if (done !== undefined) setOverrides((previous) => ({ ...previous, [confirm.id]: done })); setConfirm(null); setToast(message); router.refresh() }} />
+      </HouseDialog>}
+      {newTaskTitle !== null && <HouseDialog label="Add task" onClose={() => setNewTaskTitle(null)}>
+        <HouseQuickAdd today={data.today} people={data.people} currentPersonId={data.currentPersonId} canManage={data.canManageTasks}
+          projectId={data.farmProjectId} initialTitle={newTaskTitle} onClose={() => setNewTaskTitle(null)}
+          onSaved={() => { setNewTaskTitle(null); setToast('Task added'); router.refresh() }} />
+      </HouseDialog>}
 
       {toast && (
         <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[var(--h-ink)] px-6 py-3 text-lg text-[var(--h-bg)] shadow-lg">
@@ -649,7 +600,7 @@ function GroceryPanel({
             <option key={s.toLocaleLowerCase()} value={s} />
           ))}
         </datalist>
-        <button type="submit" disabled={!title.trim()} aria-label="Add to shopping list" className="house-btn w-14 shrink-0 bg-[var(--h-accent)] px-0 text-white disabled:opacity-40">
+        <button type="submit" disabled={!title.trim()} aria-label="Add to shopping list" className="house-btn w-14 shrink-0 bg-[var(--h-action)] px-0 text-white disabled:opacity-40">
           <Plus className="h-6 w-6" aria-hidden />
         </button>
       </form>

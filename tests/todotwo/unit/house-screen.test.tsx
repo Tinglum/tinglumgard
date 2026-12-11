@@ -71,3 +71,28 @@ it('returns to the main app from the upper-right button', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Back to main app' }))
   expect(router.push).toHaveBeenCalledWith('/todotwo')
 })
+
+
+it('opens empty daily areas and lets you add a task', () => {
+  render(<HouseScreen data={{ ...data, areas: [{ label: 'Kitchen', tasks: [] }] }} />)
+  fireEvent.click(screen.getByRole('button', { name: /Kitchen, 0 tasks/ }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Kitchen' })).getByRole('button', { name: 'Add task' }))
+  expect(screen.getByRole('dialog', { name: 'Add task' })).toBeVisible()
+  expect(screen.getByLabelText('Task title')).toBeVisible()
+})
+it('opens a filtered list from the unassigned count', () => {
+  render(<HouseScreen data={{ ...data, areas: [{ label: 'Kitchen', tasks: [{ ...data.areas[0].tasks[0], who: null, whoId: null }] }] }} />)
+  fireEvent.click(screen.getByRole('button', { name: '0/1 done · 1 unassigned' }))
+  expect(screen.getByRole('dialog', { name: 'Unassigned today' })).toBeVisible()
+})
+it('links dates, notices, people and panels to their working app pages', () => {
+  render(<HouseScreen data={{ ...data, daysOff: [{ date: '2026-12-11', name: 'Alex' }], arrivals: [{ name: 'Alex', date: '2026-12-12', personId: 'alex' }], notices: [{ id: 'n', title: 'Gate reminder', body: 'Close it', urgency: 'info', author: null, publishedAt: '2026-12-10' }] }} />)
+  fireEvent.click(screen.getByRole('button', { name: "Open today's roster" }))
+  expect(router.push).toHaveBeenLastCalledWith('/todotwo/roster?date=2026-12-10')
+  fireEvent.click(screen.getByRole('button', { name: 'Noticeboard' }))
+  expect(router.push).toHaveBeenLastCalledWith('/todotwo/announcements')
+  fireEvent.click(screen.getByRole('button', { name: /Alex arrives/ }))
+  expect(router.push).toHaveBeenLastCalledWith('/todotwo/people/alex')
+  fireEvent.click(screen.getByRole('button', { name: 'Coming up' }))
+  expect(router.push).toHaveBeenLastCalledWith('/todotwo/upcoming')
+})

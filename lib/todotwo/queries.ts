@@ -63,6 +63,7 @@ type RosterRow = {
   full_name: string
   preferred_name: string | null
   photo_url: string | null
+  is_active?: boolean
 }
 
 async function attachCurrentAssignees<T extends TaskRow>(
@@ -172,6 +173,7 @@ export async function getToday(
   unclaimed: TaskRow[]
   weeklyTasks: TaskRow[]
   projects: TaskRow[]
+  farmProjectId: string | null
   doneToday: TaskRow[]
   /**
    * Everything due today that somebody holds — the whole farm, not just the
@@ -227,7 +229,7 @@ export async function getToday(
         .in('status', OPEN_STATUSES),
       db.from('task_series').select('id, rrule').eq('is_active', true).is('deleted_at', null),
       db.from('projects').select('id').eq('slug', 'tinglum-farm-tasks').maybeSingle(),
-      db.from('people_roster').select('id, full_name, preferred_name, photo_url'),
+      db.from('people_roster').select('id, full_name, preferred_name, photo_url, is_active'),
       // Yesterday's full picture (done, open, cancelled) for "who did what yesterday".
       db
         .from('tasks_resolved')
@@ -298,6 +300,7 @@ export async function getToday(
   )
 
   const farmPeople: TaskAssignee[] = ((rosterResult.data ?? []) as RosterRow[])
+    .filter((person) => person.is_active !== false)
     .map((p) => ({
       id: p.id,
       fullName: p.full_name,
@@ -309,6 +312,7 @@ export async function getToday(
   return {
     weeklyTasks: sortTasks(rows.filter(isWeekly)),
     projects: sortTasks(rows.filter(isProject)),
+    farmProjectId: farmProjectId ?? null,
     overdue: sortTasks(
       dailyRows.filter((t) => t.due_date && t.due_date < today && isOpen(t) && isMine(t))
     ),
@@ -1977,4 +1981,16 @@ export async function getSections(): Promise<SectionOption[]> {
   if (error) throw new Error(`Could not load sections: ${error.message}`)
 
   return (data ?? []) as SectionOption[]
+}
+
+/** Most recent problem report for each blocked task, through the caller's RLS. */
+export async function getTaskProblems(taskIds: string[]): Promise<Record<string, string>> {
+  if (!taskIds.length) return {}
+  const { data, error } = await getTodoTwoClient().from('task_comments')
+    .select('task_id, body').in('task_id', taskIds).like('body', '[Problem:%')
+    .is('deleted_at', null).order('created_at', { ascending: false }).limit(200)
+  if (error) throw new Error(`Could not load task problems: ${error.message}`)
+  const problems: Record<string, string> = {}
+  for (const row of data ?? []) if (!problems[row.task_id]) problems[row.task_id] = row.body.replace('[Problem: missing_supplies]', 'Missing supplies:').replace('[Problem: broken_equipment]', 'Broken equipment:').replace('[Problem: other]', 'Other issue:')
+  return problems
 }

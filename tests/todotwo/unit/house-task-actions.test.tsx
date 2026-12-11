@@ -70,3 +70,31 @@ it('clears the old time when rescheduling a one-off task', async () => {
   await waitFor(() => expect(update).toHaveBeenCalledWith({ due_date: '2026-12-17', due_at: null, planned_week: '2026-12-14' }))
   expect(single).toHaveBeenCalled()
 })
+
+
+it('claims an unassigned task for the selected person on the staff tablet', async () => {
+  mount({ who: null, whoId: null })
+  expect(screen.getByRole('button', { name: "I'll do it" })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Who will do it?'), { target: { value: 'bob' } })
+  fireEvent.click(screen.getByRole('button', { name: "I'll do it" }))
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith('claim_task_for', { p_task_id: 'weekly', p_person_id: 'bob' }))
+})
+it('claims only the caller for an ordinary member', async () => {
+  render(<HouseTaskActions task={{ ...task, who: null, whoId: null }} today="2026-12-10" people={[]} currentPersonId="alex" canManage={false} onSaved={saved} onClose={() => {}} />)
+  expect(screen.queryByLabelText('Who will do it?')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: "I'll do it" }))
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith('claim_task', { p_task_id: 'weekly' }))
+})
+it('records a problem with details and blocks the task', async () => {
+  mount()
+  fireEvent.change(screen.getByLabelText('Problem type'), { target: { value: 'broken_equipment' } })
+  fireEvent.change(screen.getByLabelText('What is wrong?'), { target: { value: ' The wheelbarrow tyre is flat ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Report problem and block task' }))
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith('set_task_problem', { p_task_id: 'weekly', p_reason: 'broken_equipment', p_details: 'The wheelbarrow tyre is flat' }))
+})
+it('shows the saved problem and can resume the task', async () => {
+  mount({ status: 'blocked', problem: '[Problem: missing_supplies] No feed buckets' })
+  expect(screen.getByText(/No feed buckets/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Problem resolved, resume task' }))
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith('set_task_problem', { p_task_id: 'weekly', p_reason: null, p_details: null }))
+})

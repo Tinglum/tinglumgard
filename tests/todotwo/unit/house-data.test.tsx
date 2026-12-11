@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { HouseData } from '@/components/todotwo/house/house-screen'
 const { reads } = vi.hoisted(() => ({ reads: {
-  getToday: vi.fn(), getRosterForDate: vi.fn(), getUpcoming: vi.fn(), getGroceryList: vi.fn(), getDaysOffSchedule: vi.fn(), getStays: vi.fn(),
+  getTaskProblems: vi.fn().mockResolvedValue({}), getToday: vi.fn(), getRosterForDate: vi.fn(), getUpcoming: vi.fn(), getGroceryList: vi.fn(), getDaysOffSchedule: vi.fn(), getStays: vi.fn(),
 } }))
 vi.mock('@/lib/todotwo/queries', () => reads)
 vi.mock('@/lib/todotwo/auth', () => ({ requireTodoTwoUser: async () => ({ person: { id: 'me' }, isAdmin: true, roles: ['farm_admin'] }) }))
