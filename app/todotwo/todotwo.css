@@ -145,6 +145,7 @@
    independently of the device's colour scheme.
    --------------------------------------------------------------------------- */
 .house-screen {
+  color-scheme: light;
   --h-bg: #f3f1ea;
   --h-card: #ffffff;
   --h-ink: #171b16;
@@ -170,6 +171,7 @@
 }
 .house-screen input { -webkit-user-select: text; user-select: text; }
 .house-screen.house-night {
+  color-scheme: dark;
   --h-bg: #0d100d;
   --h-card: #161a15;
   --h-ink: #d9ddd4;
