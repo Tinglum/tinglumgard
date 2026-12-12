@@ -42,9 +42,9 @@ const polygonPart: Record<number, Part> = { 3: 'nakke', 8: 'svinebog', 5: 'kotel
 const order = ['familieboks', 'julespesial', 'bbq-steakhouse', 'premium-cuts']
 const boxIcons: Record<string, typeof Users> = { familieboks: Users, julespesial: TreePine, 'bbq-steakhouse': FlameKindling, 'premium-cuts': ChefHat }
 const heroMeals = [
-  { image: '/recipes/norsk-ribbe-uten-svor.png', recipe: 'ullgris-ribbe-langstekt', occasionNo: 'Julemiddag?', occasionEn: 'Christmas dinner?', titleNo: 'Start med ribba.', titleEn: 'Start with the belly.', altNo: 'Langstekt ullgrisribbe, klar til servering', altEn: 'Slow-roasted pork belly, ready to serve' },
-  { image: '/recipes/tomahawk-chimichurri.jpg', recipe: 'tomahawk-chimichurri', occasionNo: 'En kveld ved grillen?', occasionEn: 'An evening by the grill?', titleNo: 'Gi koteletten plass.', titleEn: 'Make room for the chop.', altNo: 'Grillet tomahawk-kotelett med chimichurri', altEn: 'Grilled tomahawk pork chop with chimichurri' },
-  { image: '/recipes/bog-langtid.jpg', recipe: 'bog-langtid', occasionNo: 'Middag til mange?', occasionEn: 'Feeding a crowd?', titleNo: 'La bogen ta seg tid.', titleEn: 'Give shoulder time.', altNo: 'Langstekt svinebog med grønnsaker', altEn: 'Slow-roasted pork shoulder with vegetables' },
+  { image: '/recipes/julespesial-box.jpg', href: '#bokser', occasionNo: 'Klar for jul?', occasionEn: 'Ready for Christmas?', titleNo: 'Se julekassen.', titleEn: 'See the Christmas box.', altNo: 'Julekasse med ullgris fra Tinglum Gård – illustrasjon av kassens innhold', altEn: 'Christmas box of Mangalitsa pork from Tinglum Gård – illustration of box contents' },
+  { image: '/recipes/tomahawk-chimichurri.jpg', href: '/oppskrifter/tomahawk-chimichurri', occasionNo: 'En kveld ved grillen?', occasionEn: 'An evening by the grill?', titleNo: 'Gi koteletten plass.', titleEn: 'Make room for the chop.', altNo: 'Grillet tomahawk-kotelett med chimichurri', altEn: 'Grilled tomahawk pork chop with chimichurri' },
+  { image: '/recipes/bog-langtid.jpg', href: '/oppskrifter/bog-langtid', occasionNo: 'Middag til mange?', occasionEn: 'Feeding a crowd?', titleNo: 'La bogen ta seg tid.', titleEn: 'Give shoulder time.', altNo: 'Langstekt svinebog med grønnsaker', altEn: 'Slow-roasted pork shoulder with vegetables' },
 ]
 
 export function PigSalesV3({ standalone = true }: { standalone?: boolean }) {
@@ -314,7 +314,7 @@ export function PigSalesV3({ standalone = true }: { standalone?: boolean }) {
         </div>
         <div className={styles.heroPhoto}>
           <Image key={meal.image} src={meal.image} fill priority sizes="(max-width: 767px) 100vw, 56vw" alt={no ? meal.altNo : meal.altEn} />
-          <div className={styles.photoCaption} aria-live="polite"><span>{no ? meal.occasionNo : meal.occasionEn}</span><Link href={`/oppskrifter/${meal.recipe}`}>{no ? meal.titleNo : meal.titleEn}<ArrowUpRight size={20} /></Link></div>
+          <div className={styles.photoCaption} aria-live="polite"><span>{no ? meal.occasionNo : meal.occasionEn}</span><Link href={meal.href} onClick={() => { if (meal.href === '#bokser') setSelectedSlug('julespesial') }}>{no ? meal.titleNo : meal.titleEn}<ArrowUpRight size={20} /></Link></div>
           <div className={styles.mealControls} role="group" aria-label={t('Middagsinspirasjon', 'Dinner inspiration')}><button aria-label={t('Forrige middag', 'Previous dinner')} onClick={() => setMealIndex(index => (index + heroMeals.length - 1) % heroMeals.length)}><ChevronLeft size={18} /></button><span aria-hidden="true">{String(mealIndex + 1).padStart(2, '0')} / 03</span><button aria-label={t('Neste middag', 'Next dinner')} onClick={() => setMealIndex(index => (index + 1) % heroMeals.length)}><ChevronRight size={18} /></button></div>
           <div className={styles.stamp} aria-label={t('Mangalitsa fra Tinglum Gård, Namdalseid', 'Mangalitsa from Tinglum Farm, Namdalseid')}><span>NAMDALSEID</span><strong>ULL<br />GRIS</strong><span>MANGALITSA</span></div>
         </div>
